@@ -491,7 +491,7 @@ agx는 젯슨 리눅스 35.6.5 + CUDA 11.4로 동작 중이고, 썬더볼트 독
 
 모드 7에서 같은 GPU 부하는 5.00 TFLOPS(3초 시험)였다.
 
-로그는 맥북 `~/agx-flash/logs/maxn-soak-20261201/`에 있다(저장소에는 없음).
+로그는 맥북 `~/agx-flash/logs/maxn-soak-20261201/`와 저장소 `measure/logs/maxn-soak-20261201/`에 있다. 시험 프로그램(`cuda_check.cu`, `gpu_burn.cu`, `maxn-soak.sh`)은 저장소 `measure/`에 있다.
 
 ### 12.5 연결 관련 확인
 
