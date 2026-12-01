@@ -700,3 +700,141 @@ agx에 인터넷이 없어서 §12.3과 같은 방식을 썼다.
 - **14.3의 메모리·저장장치를 뺀 나머지 한계는 agx에도 그대로 해당한다.** 플랫폼, Python, PyTorch, onnxruntime-gpu 설치, onnxruntime 1.16.1의 형식·최적화, TensorRT 8.5.2, 컨테이너가 이에 속한다. agx가 팀 Xavier NX와 같은 Jetson Linux R35.6.5, CUDA 11.4, Python 3.8이기 때문이다. agx에 cuDNN·TensorRT를 넣으면 같은 판(8.6, 8.5.2)이 들어온다.
 - **메모리 문제는 agx에서 크게 줄어든다.** 메모리가 32GB라 여러 모델을 함께 GPU에 올릴 여유가 있다. 다만 빈 메모리(MemFree) 기준으로 GPU 할당이 실패하는 동작은 플랫폼 동작이라, agx에서 완전히 사라진다고 단정할 수는 없다.
 - **추론 소프트웨어는 처음부터 JetPack 5에서 돌아가는 판으로 고른다.** 예를 들어 ONNX 모델은 opset 17 · IR 9로 내보내고, Jetson용 컨테이너는 r35 태그를 쓴다.
+
+---
+
+## 15. 추가 — stable-diffusion.cpp로 Anima 이미지 생성 시험 (2026-12-02 새벽, 맥북 프로 ClaudeCode)
+
+> §14 이후의 내용이다. 사용자 지시 "스테이블 디퓨전을 시도해봐", "오류 생기면 수정하고 완료되면 아무 이미지나 생성해서 테스트해봐. 결과는 저장소에 기록해. 나한테 초안 검사받을 필요 없어." 에 따라 초안 확인 없이 기록했다.
+> 위 본문과 충돌하면 이 절(하단, 최신)이 우선한다.
+> **비밀정보 없음.**
+> 시각은 한국 시간이다. agx의 로그·`meta.txt`는 UTC로 찍혀 있다(9시간 차이).
+> 전원 모드는 바꾸지 않았다. 모든 측정은 7번(MODE_15W_DESKTOP, GPU 최대 675MHz)에서 했다.
+
+### 15.0 결과 (한 줄)
+
+agx(JetPack 5 · CUDA 11.4)에서 `stable-diffusion.cpp`를 CUDA로 빌드해 Anima로 이미지를 생성했다. 빌드 오류 1건은 호환 헤더로 고쳤다. `--type f16` 옵션을 주면 512×512 · 20스텝 한 장이 약 100초, 1024×1024 · 30스텝 한 장이 약 13분 18초 걸린다.
+
+### 15.1 배경 (조사한 것)
+
+| 항목 | 내용 | 출처 |
+|---|---|---|
+| Anima | CircleStone Labs의 애니메이션·일러스트용 이미지 생성 모델. NVIDIA Cosmos-Predict2-2B 구조, 텍스트 인코더 Qwen3-0.6B, VAE는 Qwen-Image VAE | [모델 카드](https://huggingface.co/circlestone-labs/Anima/blob/main/README.md), [Diffusers 문서](https://huggingface.co/docs/diffusers/main/api/pipelines/anima) |
+| ComfyUI 요구 사항 | `requires-python = ">=3.10"`(0.47.0의 `pyproject.toml`), README에 "torch 2.7 is minimally supported" | ComfyUI 저장소 |
+| agx | Python 3.8.10. JetPack 5용 NVIDIA PyTorch는 2.1(§14.3) | 이 문서 §13·§14 |
+| stable-diffusion.cpp | C/C++ 구현(ggml 사용). Anima 문서 `docs/models/anima.md`가 있고, 첫 문서 커밋은 2026-03-01 | [저장소](https://github.com/leejet/stable-diffusion.cpp) |
+
+ComfyUI는 agx에 설치를 시도하지 않았다.
+
+### 15.2 받은 것 · 설치한 것
+
+인터넷은 §12.3과 같은 방식(맥북 역방향 SSH 터널 `-R 127.0.0.1:1080`, 명령마다 SOCKS 프록시 지정)을 썼고, 작업 뒤 닫았다.
+
+| 항목 | 내용 | 위치 (agx) |
+|---|---|---|
+| `curl` | 7.68.0, apt로 설치 | 시스템 |
+| CMake | 4.5.1, Kitware GitHub 배포판 `cmake-4.5.1-linux-aarch64.tar.gz`. 배포 SHA-256과 일치 확인. (apt의 CMake는 3.16.3인데 ggml의 CUDA 빌드는 3.18 이상을 요구) | `/data/tools/cmake` |
+| 소스 | `leejet/stable-diffusion.cpp` 커밋 `2d043b1`(2026-12-01), 하위 모듈은 `ggml` `e9e6fe2`만 받음 | `/data/src/stable-diffusion.cpp` |
+| 모델 | `circlestone-labs/Anima`의 `split_files`에서 3개. 받는 데 10분 41초 | `/data/models/anima` |
+
+모델 파일(Hugging Face에 기록된 SHA-256과 일치 확인):
+
+```
+bd43b7cffe1ed1153d9c41e7beb2f18cb1273eafbaa3af3edd6a173dc90a006e  anima-base-v1.0.safetensors   4,182,218,328 B
+cd2a512003e2f9f3cd3c32a9c3573f820bb28c940f73c57b1ddaa983d9223eba  qwen_3_06b_base.safetensors   1,192,135,096 B
+a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f  qwen_image_vae.safetensors      253,806,246 B
+```
+
+### 15.3 빌드
+
+환경: gcc 9.4.0, `nvcc` 11.4 (V11.4.315), 4코어(`-j4`).
+
+```bash
+export PATH=/data/tools/cmake/bin:/usr/local/cuda/bin:$PATH
+cd /data/src/stable-diffusion.cpp
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSD_CUDA=ON -DSD_CUDA_CUTLASS_PATH:PATH= \
+      -DCMAKE_CUDA_ARCHITECTURES=72 -DSD_WEBP=OFF -DSD_WEBM=OFF
+cmake --build build --target sd-cli -j4
+```
+
+- `-DSD_CUDA_CUTLASS_PATH:PATH=`(비움)은 저장소 `docs/build.md`에 나온 "CUTLASS 없이 빌드" 구성이다.
+- `pnpm`이 없어 서버 웹 화면 빌드는 꺼졌다(CMake 경고). `sd-cli` 대상만 빌드했다.
+
+| 단계 | 시각 | 결과 |
+|---|---|---|
+| 1차 빌드 | 00:39 ~ 01:15 (36분 28초) | `ggml-cuda`(CUDA 소스 74개)까지 성공. `sd-cuda`에서 오류 1건으로 멈춤 |
+| `sd-cuda` 다시 빌드(수정 뒤) | 1분 5초 | 오류 0 |
+| 나머지 빌드 | 01:18 ~ 02:19 (61분 23초) | 성공. `build/bin/sd-cli` 229,849,144 B |
+
+**오류와 수정**
+
+- 오류: `src/core/cuda/bf16.cu(133): error: identifier "__float22bfloat162_rn" is undefined`
+- 원인: CUDA 11.4의 `cuda_bf16.h`는 `__float22bfloat162_rn` 등을 `__CUDA_ARCH__ >= 800`일 때만 선언한다(헤더 316행의 `#if`). Xavier는 `sm_72`다.
+- 수정(agx의 소스에만 적용, 상위 저장소에는 보내지 않음):
+  1. 호환 헤더 [`anima/cuda114_sm72_compat.h`](anima/cuda114_sm72_compat.h)를 `src/core/cuda/`에 추가. 같은 헤더가 모든 아키텍처에 제공하는 `__floats2bfloat162_rn`, `__low2float`, `__high2float`로 `__float22bfloat162_rn`, `__bfloat1622float2`, `__low2bfloat16`, `__high2bfloat16`를 정의한다.
+  2. `src/core/cuda/CMakeLists.txt`에 2줄 추가([`anima/sd-cuda-cmake.patch`](anima/sd-cuda-cmake.patch)): `sd-cuda` 대상에만 `--pre-include`로 위 헤더를 넣는다. `ggml` 쪽은 건드리지 않았다.
+
+빌드 뒤 `sd-cli --list-devices` 출력: `CUDA0  Xavier` (compute capability 7.2, VRAM 30990 MiB), `CPU`.
+
+### 15.4 생성 시험
+
+공통: 모델 `anima-base-v1.0`, 샘플러 euler, 시드 42, 전원 모드 7. 실행 스크립트 [`anima/anima-run.sh`](anima/anima-run.sh).
+
+| # | 크기 · 스텝 · CFG | 가중치 옵션 | 스텝당 | 샘플링 | VAE 디코드 | 전체 | 메모리 최대(tegrastats RAM) | 전력(부하 평균/최대) | 최고 온도 GPU/CPU |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 512×512 · 20 · 6.0 | 없음(파일 그대로) | 16.56초 | 334.4초 | 8.3초 | **350.0초** | 7,918MB | 14.5W / 15.6W | 51.5 / 49.5°C |
+| 2 | 512×512 · 20 · 6.0 | `--type f16` | 4.05초 | 84.9초 | 8.1초 | **99.9초** | 8,559MB | 14.0W / 15.1W | 51.0 / 50.0°C |
+| 3 | 1024×1024 · 30 · 4.5 | `--type f16` | 25.10초 | 757.4초 | 33.0초 | **797.7초** | 12,266MB | 14.0W / 16.2W | 52.0 / 51.0°C |
+
+- 프롬프트 1·2: `a lovely cat holding a sign says 'anima.cpp'` (저장소 `docs/models/anima.md`의 예제와 같은 프롬프트·설정)
+- 프롬프트 3: `masterpiece, best quality, scenery, no humans, mountain lake at sunrise, cherry blossoms, reflection on water, soft lighting, detailed background` / 부정 프롬프트 `worst quality, low quality, blurry, jpeg artifacts`
+- 세 번 모두 샘플링 동안 GPU 사용률 평균 98~99%, GPU 클럭 675MHz(모드 7의 상한).
+- 전력은 모듈 전원 레일 합계다(§12와 같은 기준).
+
+| 1 (옵션 없음) | 2 (`--type f16`) |
+|---|---|
+| ![run1](anima/outputs/run1_512_20step.png) | ![run2](anima/outputs/run2_512_20step_f16.png) |
+
+3 (1024×1024):
+
+![run3](anima/outputs/run3_1024_30step_f16.png)
+
+### 15.5 `--type f16`으로 빨라진 이유 (코드에서 확인한 것)
+
+- 모델 파일 3개의 가중치는 모두 BF16이다(safetensors 헤더의 `dtype`으로 확인: 본체 685개, 텍스트 인코더 310개, VAE 194개 텐서가 전부 `BF16`).
+- `ggml/src/ggml-cuda/ggml-cuda.cu`의 `ggml_cuda_mul_mat_cublas`에, 가중치가 BF16이고 `fast_bf16_hardware_available(cc)`가 아니면 NVIDIA GPU에서 계산 형식을 `GGML_TYPE_F32`로 바꾸는 분기가 있다. 가중치가 F16이면 `fast_fp16_hardware_available(cc)`일 때 F16으로 계산한다.
+- `--type f16`은 가중치를 읽을 때 F16으로 바꾼다. 이 옵션으로 스텝당 16.56초가 4.05초가 됐다(시험 1 → 2). 두 그림은 눈으로 보기에 거의 같다.
+
+### 15.6 작업 뒤 상태
+
+| 항목 | 상태 |
+|---|---|
+| 터널 | 닫음. apt · Docker · git에 남은 프록시 설정 없음 |
+| 전원 모드 | 7 (바꾸지 않음) |
+| 저장 공간 | 사용 16.87GB, 남음 9.11GB(65% 사용). 모델 5.3GB, 소스+빌드 1.7GB, CMake 133MB |
+| 메모리 | 실행 뒤 `sd-cli`가 없는 상태에서 `free`의 used 4,556MB(실행 전 958MB), available 25,994MB(실행 전 29,592MB). 원인은 확인하지 않았다 |
+| apt 캐시 | 지움 |
+
+### 15.7 저장소에 넣은 파일 (`anima/`)
+
+| 파일 | 내용 |
+|---|---|
+| `cuda114_sm72_compat.h` | 호환 헤더(agx의 `src/core/cuda/`에 넣은 것과 같음) |
+| `sd-cuda-cmake.patch` | `src/core/cuda/CMakeLists.txt` 변경(`git diff`) |
+| `anima-run.sh` | 생성 + tegrastats 기록 스크립트. 추가 옵션은 `EXTRA` 환경변수 |
+| `outputs/run*.png` | 생성한 이미지 3장(agx 원본과 SHA-256 일치) |
+| `logs/run*.log` · `.meta.txt` · `.tegrastats.log` | `sd-cli -v` 로그, 시작·끝 시각, 초 단위 tegrastats |
+
+모델 카드에 따르면 Anima 모델은 비상업 라이선스이고, 그 제한은 생성한 이미지에는 적용되지 않는다.
+
+### 15.8 하지 않은 것 · 확인하지 못한 것
+
+| 항목 | 상태 |
+|---|---|
+| MAXN(전원 모드 0)에서의 속도 | 미측정(전원 모드를 바꾸지 않음) |
+| 서버(`sd-server`)·웹 화면 | 빌드 안 함 |
+| CUTLASS 확장, `--sage-attn` | 끄고 빌드함 / 시험 안 함 |
+| GGUF 양자화판, Anima Turbo 등 다른 파일 | 시험 안 함 |
+| 다른 샘플러·해상도, LoRA | 시험 안 함 |
+| 호환 헤더가 다른 모델·연산에서도 맞게 동작하는지 | 미확인(Anima 3회 생성으로만 확인) |
+| 긴 시간 연속 생성 | 미확인 |

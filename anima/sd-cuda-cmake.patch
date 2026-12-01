@@ -1,0 +1,13 @@
+diff --git a/src/core/cuda/CMakeLists.txt b/src/core/cuda/CMakeLists.txt
+index dd205f7..b7d0131 100644
+--- a/src/core/cuda/CMakeLists.txt
++++ b/src/core/cuda/CMakeLists.txt
+@@ -44,6 +44,8 @@ if(SD_CUDA)
+     endif()
+     set_target_properties(${SD_CUDA_TARGET} PROPERTIES CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED ON)
+     target_link_libraries(${SD_CUDA_TARGET} PRIVATE CUDA::cudart CUDA::cublas)
++    # local: Jetson AGX Xavier (sm_72) + CUDA 11.4 compatibility shim
++    target_compile_options(${SD_CUDA_TARGET} PRIVATE "SHELL:--pre-include ${CMAKE_CURRENT_SOURCE_DIR}/cuda114_sm72_compat.h")
+     target_link_libraries(${SD_LIB} PRIVATE CUDA::cudart CUDA::cublas)
+ endif()
+ 
