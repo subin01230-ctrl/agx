@@ -627,3 +627,76 @@ agx에 인터넷이 없어서 §12.3과 같은 방식을 썼다.
 | 모델 | 받지 않음 |
 | Jetson용 컨테이너(`dustynv/...`, `l4t-...`) 실행 | 시험 안 함 |
 | agx 자체 인터넷(`eth0`) | 없음(랜선 없음) |
+
+---
+
+## 14. 추가 — 팀 Xavier NX 기록으로 본 JetPack 5 라이브러리 한계 (2026-12-01 밤, 맥북 프로 ClaudeCode)
+
+> §13 이후의 내용이다. 사용자 지시 "젯슨 자비에 nx와 관련된 내용을 확인 … 젯슨 자비에의 라이브러리 한계를 확인해", "초안을 만들어줘" 이후 작성했다.
+> 위 본문과 충돌하면 이 절(하단, 최신)이 우선한다.
+> **비밀정보 없음.**
+> 출처는 두 곳이다.
+> - **저장소**: GitHub `Lumiela/helpai`(공개)의 기능 브랜치. `main`에는 빈 README만 있다.
+> - **일지**: 랩탑에 있는 작업일지 `2026_09_16 엣지 서버 작업 일지.md`(2026-12-01 기준 3,549행). 아래 "일지 N행"은 이 파일의 줄 번호이며, 인용한 줄은 모두 원문과 대조했다.
+
+### 14.1 팀 Xavier NX 기기 (기록된 값)
+
+| 항목 | 값 | 출처 |
+|---|---|---|
+| 보드 | Jetson Xavier NX 8GB 개발자 키트(중고, 모듈 P3668-0000, microSD 부팅) | 일지 15행 |
+| 메모리 | 6,833MB 보임 | 저장소 `decision_model` `reports/2026-11-30_r3/jetson/run4_…/env.txt` |
+| 운영체제 | JetPack 5.1.x, Jetson Linux R35.6.5, Ubuntu 20.04.6, 커널 5.10.216-tegra (JP 5.1.4 SD 이미지를 apt로 올림) | 일지 16행 |
+| 전원 모드 | 2번 MODE_15W_6CORE (최고는 8번 20W_6CORE) | 저장소 `reports/2026-11-30_r3/jetson/RESOURCE_1201.md` |
+| 호스트 파이썬 패키지 | torch 2.1.0a0+41361538.nv23.6 · torchvision 0.16.2 · ultralytics 8.4.198 · opencv 5.0.0.93 · numpy 1.24.4 | 일지 2688행 |
+| 추론 컨테이너 | `dustynv/onnxruntime:r35.4.1`(10.4GB): Python 3.8.10, onnxruntime 1.16.1(TensorRT·CUDA·CPU 제공자), cuDNN 8.6, TensorRT 8.5.2 | 일지 3029행 |
+| Docker | 26.1.3 / Compose 2.27.1 | 일지 111행 |
+
+### 14.2 저장소 `helpai`에서 Xavier NX 관련 위치
+
+| 브랜치 | 내용 |
+|---|---|
+| `decision_model` | 젯슨 런타임 호환성 `docs/08_젯슨_런타임_호환성.md`, 젯슨 GPU 실측 `manual/05`, 젯슨 최적화 `manual/09`, 측정 보고서 `reports/2026-11-30_r3/jetson/`(최적화 기록 `OPTIMIZATION_LOG.md`, 리소스 `RESOURCE_1201.md`), 결정 기록 `docs/06` §8 |
+| `plug_agent` | 젯슨 배포 매뉴얼 `docs/02_젯슨_배포_매뉴얼.md` |
+| `langgraph` | YOLO 계산을 젯슨 `crop-infer`로 넘기는 대역 `crop_monitor/src/crop_monitor/jetson_yolo.py` |
+| `Height` | 젯슨용 스테레오 노트북 `stereo_jetson.ipynb` |
+| `backend` | 젯슨 GPU 서버용 nginx 설정 `nginx/jetson-gpu-*.conf` |
+
+### 14.3 라이브러리 한계 (팀 Xavier NX에서 기록된 것)
+
+| 분야 | 한계 | 팀이 한 대응 | 출처 |
+|---|---|---|---|
+| 플랫폼 | JetPack 5.1.x가 마지막(CUDA 11.4 · TensorRT 8.5 · Ubuntu 20.04) | — | 저장소 `docs/01` 36행 |
+| Python | JetPack 5용 NVIDIA 휠(PyTorch·onnxruntime-gpu)은 Python 3.8. 3.10 이상이 필요한 `laya` 패키지를 못 써서 ONNX로만 실행 | 코드 사본에 `from __future__ import annotations` | 저장소 `docs/01` 37행, `docs/06` §8, 일지 2712행 |
+| PyTorch | NVIDIA 빌드 torch 2.1.0a0(nv23.6). torchvision은 소스 빌드(0.16.2) | ultralytics 8.4.198 | 일지 2688행 |
+| onnxruntime-gpu 설치 | 휠을 못 넣음: Jetson Zoo는 봇 확인 화면, `pypi.jetson-ai-lab.io/jp5/cu114`는 404 | `dustynv/onnxruntime:r35.4.1` 컨테이너(받기 1,064초). 이 이미지의 JetPack 5 태그는 r35.2.1·r35.3.1·r35.4.1 세 개뿐(모두 2023년) | 일지 3027·3029·3045행 |
+| onnxruntime 1.16.1 — 형식 | IR 9까지만 읽음(opset은 19까지). torch 2.11이 만든 IR 10·opset 18 모델을 못 엶. opset 18 LayerNormalization에서 `ReduceMean axes` 오류 | opset 17 · IR 9로 다시 내보냄(`2026-11-30_r3-op17`) | 일지 3044행, 저장소 `docs/08` §0~§2 |
+| onnxruntime 1.16.1 — 최적화 | CUDA 그래프 최적화 extended·all에서 세그폴트. `AttentionFusion` 하나만 끄면 정상. 1.19.0에서 조건 추가로 수정 | 최적화 끄고 운영. basic은 되지만 전체 모델에서 빠르지 않음 | 일지 3305·3307·3312·3364행, 저장소 `OPTIMIZATION_LOG.md` #9 |
+| TensorRT 8.5.2 | 8.5·8.6의 ONNX 파서가 `Shape`의 `start`·`end`를 읽지 않음(10.0부터 읽음). 엔진 만들기 전 `fillLayer.cpp` 오류로 세그폴트 | 적용 안 함. 그래프를 `Shape`+`Gather`/`Slice`로 바꾸거나 TensorRT 10(JetPack 6) 필요 | 일지 3416·3417·3422행, 저장소 `OPTIMIZATION_LOG.md` #9d |
+| TensorRT 8.5 — 정밀도 | Xavier NX · TRT 8.5에서 FP16 LayerNorm 넘침 보고 | 일치율로 확인하기로 함 | 저장소 `docs/08` §6-7·§7-5 |
+| 컨테이너 | 컨테이너 uid 1000에 GPU 장치 그룹이 없어 `NvRmMemInitNvmap … Permission denied` → `CUDA failure 801`. 이미지 안 `python`은 2.7, `/etc/nv_tegra_release` 없음 | `--group-add 44`(video) 또는 `--runtime nvidia`, `python`→`python3` 연결, 릴리스 파일 읽기 전용 연결 | 일지 3224·3252행, 저장소 `docs/08` §6-6 |
+| 메모리 (8GB 공유) | GPU 할당 실패(870MiB, NvMap 오류 12)가 사용 가능 메모리가 아니라 빈 메모리(MemFree)에 따라 달라짐. MemFree 3.2~3.3GB에서 실패, 3.8GB 이상에서 성공 | 사진 축소, 작업 전 페이지 캐시 비우기 | 일지 2726·2727·2929행 |
+| 메모리 — 모델 함께 올리기 | 결정 모델을 올린 상태에서 잎·생장 추론이 `503 memory low` | 결정 모델만 GPU, 나머지는 CPU(잎 약 4배, 생장 약 3배 느림) | 일지 3087·3088·3193행 |
+| 메모리 — 시험 | 운영 모델 옆에서 TensorRT 전체 모델 시험 컨테이너가 `--memory 2400m` 한도로 정리됨(137) | — | 일지 3391행 |
+| 저장장치 | 운영체제를 NVMe로 옮기려면 리눅스 호스트 PC에서 플래시 필요(WSL2는 외부 저장장치 플래시 미지원). SD 사용률 90%(남은 6.0GB)까지 참 | SD 스왑 파일 16GB → 4GB로 줄임 | 일지 427·3280·3542행 |
+
+### 14.4 팀 Xavier NX와 agx 비교 (값만)
+
+| 항목 | 팀 Xavier NX | agx (이 문서 §11~§13) |
+|---|---|---|
+| Jetson Linux | R35.6.5 | R35.6.5 |
+| Python | 3.8.10 | 3.8.10 |
+| CUDA | 11.4 | 11.4 (`nvcc` V11.4.315) |
+| cuDNN · TensorRT | 8.6 · 8.5.2 | 설치 안 함 |
+| onnxruntime | 1.16.1 (컨테이너) | 설치 안 함 |
+| Docker | 26.1.3 | 26.1.3 |
+| 메모리 | 6,833MB | 30,990MB |
+| 저장장치 | microSD 58GB (일지 3208행) | eMMC 28GB |
+| 전원 모드 | 15W_6CORE | 15W_DESKTOP (MAXN 시험함) |
+
+### 14.5 agx에 주는 의미 (작성자 해석, 사용자 승인으로 기록)
+
+> 아래는 14.3·14.4를 보고 작성자가 해석한 것이다. agx에서 직접 재현해 확인한 것은 아니다.
+
+- **14.3의 메모리·저장장치를 뺀 나머지 한계는 agx에도 그대로 해당한다.** 플랫폼, Python, PyTorch, onnxruntime-gpu 설치, onnxruntime 1.16.1의 형식·최적화, TensorRT 8.5.2, 컨테이너가 이에 속한다. agx가 팀 Xavier NX와 같은 Jetson Linux R35.6.5, CUDA 11.4, Python 3.8이기 때문이다. agx에 cuDNN·TensorRT를 넣으면 같은 판(8.6, 8.5.2)이 들어온다.
+- **메모리 문제는 agx에서 크게 줄어든다.** 메모리가 32GB라 여러 모델을 함께 GPU에 올릴 여유가 있다. 다만 빈 메모리(MemFree) 기준으로 GPU 할당이 실패하는 동작은 플랫폼 동작이라, agx에서 완전히 사라진다고 단정할 수는 없다.
+- **추론 소프트웨어는 처음부터 JetPack 5에서 돌아가는 판으로 고른다.** 예를 들어 ONNX 모델은 opset 17 · IR 9로 내보내고, Jetson용 컨테이너는 r35 태그를 쓴다.
