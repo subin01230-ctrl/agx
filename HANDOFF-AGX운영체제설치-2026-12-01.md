@@ -517,3 +517,113 @@ agx는 젯슨 리눅스 35.6.5 + CUDA 11.4로 동작 중이고, 썬더볼트 독
 | MAXN 설정이 재부팅 뒤 유지되는지 | 미확인 |
 | DLA·PVA(CV)까지 쓰는 최대 전력 | 미측정(CV 레일 0W) |
 | 개발자 키트 전체가 콘센트에서 쓰는 전력 | 미측정(모듈 레일만 측정) |
+
+---
+
+## 13. 추가 — 로컬 추론용 기본 환경 (2026-12-01 밤, 맥북 프로 ClaudeCode)
+
+> §12 이후의 내용이다. 사용자 지시 "지워줘"(apt 캐시), "일단 환경만 구성해줘" 이후의 내용이다.
+> 위 본문과 충돌하면 이 절(하단, 최신)이 우선한다.
+> **비밀정보 없음.**
+> 사용자 발언: "난 agx를 로컬 추론 기기로 사용할거야." 어떤 모델을 쓸지는 아직 정하지 않았다.
+
+### 13.0 현재 상태 (한 줄)
+
+모델 없이 기본 환경만 갖췄다. `/data` 폴더 구조, Docker와 NVIDIA 컨테이너 런타임, pip·venv가 들어 있다. cuDNN·TensorRT는 설치하지 않았고, agx 자체 인터넷은 없다.
+
+### 13.1 저장 공간
+
+eMMC 사용 내역(apt 캐시 정리 전, 사용 약 11.4GB):
+
+| 종류 | 용량 | 주로 무엇인지 |
+|---|---|---|
+| 공유 라이브러리 (.so) | 4.26GB | CUDA 1.71GB, 우분투 시스템 1.78GB, 데스크톱 앱 0.47GB, NVIDIA 드라이버 0.30GB |
+| 정적 라이브러리 (.a) | 1.94GB | CUDA 1.81GB |
+| 기타 | 1.50GB | NVIDIA 업데이트 패키지 `/opt/ota_package` 535MB(이 중 Orin용 `t23x` 416MB) 등 |
+| 설치 패키지 캐시 (.deb) | 1.34GB | CUDA 설치 때 받은 57개 |
+| 펌웨어 | 0.69GB | |
+| 그 밖의 종류 | 각 0.03~0.34GB | 실행 파일, 헤더, 파이썬, 아이콘, 문서, 커널, 글꼴 등 |
+
+- 폴더 기준으로는 CUDA(`/usr/local/cuda-11.4`)가 3.9GB로 가장 크다. 데스크톱 앱 LibreOffice·Firefox·Thunderbird가 함께 설치돼 있고, 그래픽 데스크톱(`gdm`)이 켜져 있다.
+- `/opt/ota_package`는 `nvidia-l4t-bootloader`, `nvidia-l4t-kernel`, `nvidia-l4t-xusb-firmware` 패키지 소속이다.
+- 파일시스템은 5%(약 1.4GB)를 root 전용으로 예약해 두었다(`tune2fs`). 시스템 로그(journald) 크기 제한은 기본값이고, 현재 사용량은 32MB다.
+- 사용자 지시로 apt 캐시를 지웠다(`sudo apt-get clean`). `/var/cache/apt/archives`가 1.4GB에서 8KB가 됐고, 지운 뒤에도 CUDA 시험 프로그램은 PASS였다.
+
+### 13.2 `/data` 폴더 구조
+
+| 경로 | 소유자 | 용도 |
+|---|---|---|
+| `/data/models` | subin | 모델 파일 |
+| `/data/venv` | subin | 파이썬 가상환경 |
+| `/data/cache` | subin | 캐시 |
+| `/data/docker` | root (710) | Docker 데이터 경로 |
+
+지금은 eMMC 위의 일반 폴더다.
+
+### 13.3 설치한 패키지
+
+| 패키지 | 버전 |
+|---|---|
+| `docker.io` | 26.1.3-0ubuntu1~20.04.1 |
+| `nvidia-container` | 5.1.6-b5 (JetPack 구성 요소) |
+| ├ `nvidia-container-toolkit` | 1.11.0~rc.1-1 |
+| ├ `nvidia-docker2` | 2.11.0-1 |
+| ├ `nvidia-container-runtime` | 3.9.0-1 |
+| └ `libnvidia-container1` / `-tools` | 1.10.0-1 |
+| `python3-pip` | 20.0.2 |
+| `python3-venv` | 3.8.2 |
+
+새 패키지 23개, 다운로드 62MB, 설치 후 약 282MB 증가. 기존 패키지 업그레이드·삭제는 0개였다. 설치 뒤 apt 캐시를 다시 지웠다.
+
+### 13.4 Docker 설정
+
+`/etc/docker/daemon.json` (원본은 `/etc/docker/daemon.json.orig`):
+
+```json
+{
+    "data-root": "/data/docker",
+    "default-runtime": "nvidia",
+    "runtimes": {
+        "nvidia": {
+            "path": "nvidia-container-runtime",
+            "runtimeArgs": []
+        }
+    }
+}
+```
+
+- `docker info`: Docker Root Dir `/data/docker`, Default Runtime `nvidia`, Runtimes `nvidia runc io.containerd.runc.v2`, Storage Driver `overlay2`.
+- 설치 직후 Docker가 처음 켜질 때 만든 `/var/lib/docker`(268KB, 이미지·컨테이너 0개)가 남아 있다. 지금은 쓰이지 않는다.
+- NVIDIA 런타임 설정(`/etc/nvidia-container-runtime/config.toml`)은 `mode = "auto"`이고, 컨테이너에 넣는 파일 목록은 `l4t.csv` 하나뿐이다.
+
+### 13.5 동작 확인
+
+| 시험 | 결과 |
+|---|---|
+| `ubuntu:20.04` 컨테이너에서 `cuda_check` 실행 (옵션 없음) | 실패: `CUDA driver version is insufficient for CUDA runtime version` |
+| 같은 시험에 `-e NVIDIA_VISIBLE_DEVICES=all` 추가 | **PASS** (Xavier 인식, 가용 27,666MiB, 벡터 덧셈 불일치 0) |
+| `python3 -m pip --version` | pip 20.0.2 (python 3.8) |
+| `python3 -m venv /data/venv/_check` | 동작함 (시험 후 삭제) |
+
+시험에 쓴 `ubuntu:20.04` 이미지는 삭제했다(남은 이미지 0개).
+
+### 13.6 이번 작업의 인터넷 경로
+
+agx에 인터넷이 없어서 §12.3과 같은 방식을 썼다.
+
+- apt: 맥북 역방향 SSH 터널(`ssh -N -R 127.0.0.1:1080`) + apt 명령에만 `-o Acquire::http(s)::Proxy=socks5h://127.0.0.1:1080`
+- Docker 이미지 받기: 임시로 `/etc/systemd/system/docker.service.d/zz-temp-proxy.conf`에 `HTTP(S)_PROXY=socks5://127.0.0.1:1080`를 넣고 Docker를 재시작했다.
+- 작업 뒤 터널을 닫고, Docker 임시 프록시 파일을 지우고, Docker를 재시작했다. apt·Docker에 남은 프록시 설정은 없다.
+
+### 13.7 작업 후 저장 공간
+
+사용 9.95GB, 남음 16.03GB(38% 사용). `/data/docker` 316KB.
+
+### 13.8 하지 않은 것 · 확인하지 못한 것
+
+| 항목 | 상태 |
+|---|---|
+| cuDNN · TensorRT | 설치 안 함(모델 종류 미정) |
+| 모델 | 받지 않음 |
+| Jetson용 컨테이너(`dustynv/...`, `l4t-...`) 실행 | 시험 안 함 |
+| agx 자체 인터넷(`eth0`) | 없음(랜선 없음) |
