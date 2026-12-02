@@ -1,0 +1,332 @@
+#!/bin/bash
+# agx-image — 맥북에서 agx의 이미지 모델(Z-Image-Turbo)에 그림 생성을 시킨다.
+#
+# 그림은 agx에서 만든다. 끝나면 맥북으로 옮기고(SHA-256 대조) agx에서는 지운다.
+# agx 쪽 실행기(agx-image-job.sh)는 `agx-image --setup`으로 설치·갱신한다.
+# 환경변수: AGX_HOST(기본 subin@192.168.55.1), AGX_IMAGE_DIR(기본 ~/agx-images)
+set -u
+
+HOST="${AGX_HOST:-subin@192.168.55.1}"
+REMOTE="/data/outputs/agx-image-job.sh"
+REMOTE_JOBS="/data/outputs/jobs"
+OUT="${AGX_IMAGE_DIR:-$HOME/agx-images}"
+SSHO=(-o ConnectTimeout=8 -o HostKeyAlias=agx.local -o BatchMode=yes -o ServerAliveInterval=15)
+
+rsh() { ssh "${SSHO[@]}" "$HOST" "$@"; }
+die() { echo "agx-image: $*" >&2; exit 1; }
+isnum() { case "${1:-}" in ''|*[!0-9]*) return 1;; esac; return 0; }
+mmss() { printf '%d분 %02d초' $(( $1 / 60 )) $(( $1 % 60 )); }
+
+usage() {
+  cat <<'EOF'
+agx-image — 맥북에서 agx의 이미지 모델(Z-Image-Turbo)로 그림을 만든다
+
+사용법:
+  agx-image "프롬프트" [옵션]     그림 한 장 생성 (끝나면 맥북으로 받아 온다)
+  agx-image --status              agx 상태 보기 (전원 모드, 온도, 작업)
+  agx-image --fetch               끝난 작업의 그림을 받아 오기
+  agx-image --cancel              돌고 있는 작업 멈추기
+  agx-image --setup               agx 쪽 실행기 설치 · 갱신
+
+옵션:
+  --size 폭x높이    그림 크기 (기본 1024x1024. 16의 배수, 한 변 256~2048)
+  --steps N         스텝 수 (기본 8)
+  --seed N          시드 (기본: 무작위. 같은 시드 · 같은 설정이면 같은 그림)
+  --4k              3840x2160으로 생성 (1920x1088로 그린 뒤 확대 모델로 키운다)
+  --portrait        --4k와 함께 쓰면 세로 2160x3840
+  --x4              그린 그림을 4배로 확대한 것도 함께 받는다
+  --keep-x4         --4k에서 줄이기 전의 4배 확대 원본도 남긴다
+  --maxn            이 작업 동안만 최대 전원 모드로 바꾼다 (끝나면 원래 모드로)
+  -o, --out 폴더    저장할 폴더 (기본 ~/agx-images)
+  --no-open         끝난 뒤 그림을 열지 않는다
+  --prompt-file 파일   프롬프트를 파일에서 읽는다 ("-"를 주면 표준 입력)
+
+걸리는 시간(측정값): 1024x1024는 약 4분 30초, --4k는 약 15분.
+--maxn을 주면 각각 약 2분 40초, 약 8분 30초.
+EOF
+}
+
+# ---------- 인자 ----------
+ACTION=gen
+PROMPT=""; W=1024; H=1024; STEPS=8; SEED=""; UPS=0; MAXN=0; POST=none
+K4=0; PORTRAIT=0; SIZE_SET=0; KEEP=0; OPEN=1
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --status) ACTION=status ;;
+    --fetch)  ACTION=fetch ;;
+    --cancel) ACTION=cancel ;;
+    --setup)  ACTION=setup ;;
+    --size)   [ $# -ge 2 ] || die "--size 뒤에 폭x높이가 필요합니다"; shift
+              W=${1%%[xX]*}; H=${1##*[xX]}; SIZE_SET=1 ;;
+    --steps)  [ $# -ge 2 ] || die "--steps 뒤에 숫자가 필요합니다"; shift; STEPS=$1 ;;
+    --seed)   [ $# -ge 2 ] || die "--seed 뒤에 숫자가 필요합니다"; shift; SEED=$1 ;;
+    --4k|--4K) K4=1 ;;
+    --portrait) PORTRAIT=1 ;;
+    --x4)     UPS=1 ;;
+    --keep-x4) KEEP=1 ;;
+    --maxn)   MAXN=1 ;;
+    -o|--out) [ $# -ge 2 ] || die "$1 뒤에 폴더가 필요합니다"; shift; OUT=$1 ;;
+    --no-open) OPEN=0 ;;
+    --prompt-file) [ $# -ge 2 ] || die "--prompt-file 뒤에 파일이 필요합니다"; shift
+              if [ "$1" = "-" ]; then PROMPT=$(cat); else PROMPT=$(cat "$1") || die "파일을 읽지 못했습니다: $1"; fi ;;
+    --)       shift; PROMPT="$*"; break ;;
+    -?*)      die "모르는 옵션: $1 (agx-image --help)" ;;
+    *)        if [ -z "$PROMPT" ]; then PROMPT=$1; else PROMPT="$PROMPT $1"; fi ;;
+  esac
+  shift
+done
+
+# ---------- 공통 ----------
+ssh_fail() {   # $1 = ssh 종료 코드, $2 = 출력
+  case "$1" in
+    255) die "agx에 연결하지 못했습니다. USB 연결과 agx 전원을 확인하세요. ($HOST)" ;;
+    127) die "agx에 실행기가 없습니다. 먼저 agx-image --setup 을 실행하세요." ;;
+    *)   die "agx가 예상하지 못한 응답을 했습니다: ${2:-없음}" ;;
+  esac
+}
+
+script_dir() {
+  local src="${BASH_SOURCE[0]}" t
+  while [ -L "$src" ]; do
+    t=$(readlink "$src")
+    case "$t" in /*) src=$t ;; *) src="$(dirname "$src")/$t" ;; esac
+  done
+  (cd "$(dirname "$src")" && pwd)
+}
+
+# 끝난 작업 하나를 맥북으로 받아 온다. 받은 대표 파일 경로를 FETCHED에 넣는다.
+FETCHED=""
+fetch_job() {
+  local id=$1 res line state="" post=none w="" h="" steps="" seed="" mode="" eg="" eu="" pb64="" files=""
+  FETCHED=""
+  res=$(rsh "$REMOTE result $id" </dev/null) || { echo "agx-image: 작업 $id 의 결과를 읽지 못했습니다" >&2; return 1; }
+  while IFS= read -r line; do
+    case "$line" in
+      STATE=*) state=${line#STATE=} ;;
+      POST=*)  post=${line#POST=} ;;
+      W=*)     w=${line#W=} ;;
+      H=*)     h=${line#H=} ;;
+      STEPS=*) steps=${line#STEPS=} ;;
+      SEED=*)  seed=${line#SEED=} ;;
+      MODE=*)  mode=${line#MODE=} ;;
+      ELAPSED_GEN=*) eg=${line#ELAPSED_GEN=} ;;
+      ELAPSED_UP=*)  eu=${line#ELAPSED_UP=} ;;
+      PROMPT_B64=*)  pb64=${line#PROMPT_B64=} ;;
+      "FILE "*) files="$files${line#FILE }
+" ;;
+    esac
+  done <<EOF
+$res
+EOF
+  if [ "$state" != "done" ]; then echo "agx-image: 작업 $id 는 끝나지 않았습니다 ($state)" >&2; return 1; fi
+  mkdir -p "$OUT" || { echo "agx-image: 폴더를 만들지 못했습니다: $OUT" >&2; return 1; }
+
+  local base="$OUT/agx-$id" f sha bytes dst got
+  while read -r f sha bytes; do
+    [ -n "$f" ] || continue
+    case "$f" in
+      base.png) if [ "$post" = none ]; then dst="$base.png"; else dst="$base-base.png"; fi ;;
+      x4.png)   dst="$base-x4.png" ;;
+      *) continue ;;
+    esac
+    scp -q -p "${SSHO[@]}" "$HOST:$REMOTE_JOBS/$id/$f" "$dst" || { echo "agx-image: 복사하지 못했습니다: $f" >&2; return 1; }
+    got=$(shasum -a 256 "$dst" | cut -d' ' -f1)
+    if [ "$got" != "$sha" ]; then echo "agx-image: 체크섬이 다릅니다: $f (agx에 그대로 둡니다)" >&2; return 1; fi
+  done <<EOF
+$files
+EOF
+  rsh "$REMOTE clean $id" </dev/null >/dev/null || echo "agx-image: agx의 작업 폴더를 지우지 못했습니다: $id" >&2
+
+  local final="$base.png"
+  case "$post" in
+    4k)  sips -z 2176 3840 "$base-x4.png" --out "$base-tmp.png" >/dev/null 2>&1 \
+           && sips -c 2160 3840 "$base-tmp.png" --out "$base-4k.png" >/dev/null 2>&1 \
+           || { echo "agx-image: 3840x2160으로 맞추지 못했습니다. 확대 원본은 $base-x4.png 에 있습니다" >&2; rm -f "$base-tmp.png"; return 1; }
+         rm -f "$base-tmp.png"; final="$base-4k.png" ;;
+    4kp) sips -z 3840 2176 "$base-x4.png" --out "$base-tmp.png" >/dev/null 2>&1 \
+           && sips -c 3840 2160 "$base-tmp.png" --out "$base-4k.png" >/dev/null 2>&1 \
+           || { echo "agx-image: 2160x3840으로 맞추지 못했습니다. 확대 원본은 $base-x4.png 에 있습니다" >&2; rm -f "$base-tmp.png"; return 1; }
+         rm -f "$base-tmp.png"; final="$base-4k.png" ;;
+    *)   [ -f "$base-x4.png" ] && final="$base-x4.png" ;;
+  esac
+  if [ "$post" != none ] && [ "$KEEP" != 1 ]; then rm -f "$base-x4.png"; fi
+
+  local total=$(( ${eg:-0} + ${eu:-0} ))
+  local fw fh
+  fw=$(sips -g pixelWidth "$final" 2>/dev/null | awk '/pixelWidth/{print $2}')
+  fh=$(sips -g pixelHeight "$final" 2>/dev/null | awk '/pixelHeight/{print $2}')
+  {
+    echo "작업: $id"
+    echo "프롬프트: $(printf '%s' "$pb64" | base64 --decode 2>/dev/null)"
+    echo "그린 크기: ${w}x${h}, 스텝 $steps, 시드 $seed"
+    echo "결과 크기: ${fw}x${fh}"
+    echo "모델: Z-Image-Turbo (본체 Q8_0, 텍스트 인코더 Q4_K_M)"
+    echo "agx 전원 모드: $mode"
+    echo "걸린 시간: 생성 ${eg:-0}초${eu:+, 확대 ${eu}초}"
+  } > "$base.txt"
+
+  echo "완료: $final"
+  echo "  ${fw}x${fh}, 시드 $seed, $(mmss "$total"), 전원 모드 $mode"
+  FETCHED=$final
+  return 0
+}
+
+# ---------- 하위 명령 ----------
+case "$ACTION" in
+
+setup)
+  dir=$(script_dir)
+  [ -f "$dir/agx-image-job.sh" ] || die "agx-image-job.sh 를 찾지 못했습니다: $dir"
+  scp -q "${SSHO[@]}" "$dir/agx-image-job.sh" "$HOST:$REMOTE" || ssh_fail 255 ""
+  out=$(rsh "chmod +x $REMOTE && $REMOTE version") || ssh_fail $? "$out"
+  echo "agx에 실행기를 설치했습니다 ($out)"
+  exit 0 ;;
+
+status)
+  out=$(rsh "$REMOTE status" </dev/null) || ssh_fail $? "$out"
+  jobs=0
+  while IFS= read -r line; do
+    case "$line" in
+      MODE=*)  m=${line#MODE=}
+               case "$m" in 0) echo "전원 모드: 0 (최대)";; 7) echo "전원 모드: 7 (기본)";; *) echo "전원 모드: $m";; esac ;;
+      SDCLI=running) echo "이미지 프로그램: 실행 중" ;;
+      SDCLI=idle)    echo "이미지 프로그램: 쉬는 중" ;;
+      GPU_TEMP=*)    echo "GPU 온도: ${line#GPU_TEMP=}°C" ;;
+      DISK_AVAIL=*)  echo "남은 저장 공간: ${line#DISK_AVAIL=}" ;;
+      "JOB "*) jobs=$((jobs + 1)); set -- $line; id=$2; shift 2
+               case "$1" in
+                 running) what="그리는 중"; [ "${2:-}" = upscale ] && what="확대하는 중"
+                          shift 2; prog=$(printf '%s' "$*" | tr -d '()')
+                          prog=${prog%% *}
+                          echo "작업 $id: 진행 중 — $what${prog:+ $prog}" ;;
+                 queued)  echo "작업 $id: 준비 중" ;;
+                 "done")  echo "작업 $id: 끝남 — agx-image --fetch 로 받을 수 있습니다" ;;
+                 failed)  shift; echo "작업 $id: 실패 ($*)" ;;
+                 *)       echo "작업 $id: $*" ;;
+               esac ;;
+    esac
+  done <<EOF
+$out
+EOF
+  [ $jobs -eq 0 ] && echo "작업: 없음"
+  exit 0 ;;
+
+cancel)
+  out=$(rsh "$REMOTE cancel" </dev/null) || ssh_fail $? "$out"
+  n=0
+  while IFS= read -r line; do
+    case "$line" in
+      "CANCELLED "*) echo "멈췄습니다: ${line#CANCELLED }" ;;
+      COUNT=*) n=${line#COUNT=} ;;
+      MODE=*)  echo "현재 전원 모드: ${line#MODE=}" ;;
+    esac
+  done <<EOF
+$out
+EOF
+  [ "$n" = 0 ] && echo "돌고 있는 작업이 없습니다."
+  exit 0 ;;
+
+fetch)
+  out=$(rsh "$REMOTE list" </dev/null) || ssh_fail $? "$out"
+  got=0
+  while IFS= read -r line; do
+    case "$line" in "JOB "*) ;; *) continue ;; esac
+    set -- $line; id=$2; st=$3
+    case "$st" in
+      "done")  fetch_job "$id" && got=$((got + 1)) ;;
+      failed)  shift 3; echo "작업 $id 는 실패했습니다 ($*). agx에서 지웁니다."
+               rsh "$REMOTE clean $id" </dev/null >/dev/null ;;
+      *)       echo "작업 $id 는 아직 진행 중입니다." ;;
+    esac
+  done <<EOF
+$out
+EOF
+  [ $got -eq 0 ] && echo "받아 올 그림이 없습니다."
+  exit 0 ;;
+esac
+
+# ---------- 생성 ----------
+[ -n "$PROMPT" ] || { usage; exit 1; }
+
+if [ $K4 = 1 ]; then
+  [ $SIZE_SET = 0 ] || die "--4k와 --size는 함께 쓸 수 없습니다"
+  UPS=1
+  if [ $PORTRAIT = 1 ]; then W=1088; H=1920; POST=4kp; else W=1920; H=1088; POST=4k; fi
+elif [ $PORTRAIT = 1 ]; then
+  die "--portrait는 --4k와 함께 씁니다 (그 밖에는 --size 로 세로 크기를 주세요)"
+fi
+
+isnum "$W" && isnum "$H" || die "크기는 폭x높이 형식의 숫자여야 합니다 (예: --size 1280x720)"
+isnum "$STEPS" || die "스텝은 숫자여야 합니다"
+[ $((W % 16)) -eq 0 ] && [ $((H % 16)) -eq 0 ] || die "크기는 16의 배수여야 합니다 (예: 1024x1024, 1280x720, 1920x1088)"
+{ [ "$W" -ge 256 ] && [ "$H" -ge 256 ] && [ "$W" -le 2048 ] && [ "$H" -le 2048 ] && [ $((W * H)) -le 2359296 ]; } \
+  || die "크기 범위를 벗어났습니다 (한 변 256~2048). 더 큰 그림은 --4k 나 --x4 를 쓰세요"
+{ [ "$STEPS" -ge 1 ] && [ "$STEPS" -le 50 ]; } || die "스텝은 1~50입니다"
+if [ -z "$SEED" ]; then
+  SEED=$(( $(od -An -N4 -tu4 /dev/urandom | tr -d ' ') & 2147483647 ))
+else
+  isnum "$SEED" || die "시드는 0 이상의 숫자여야 합니다"
+fi
+
+ID=$(date +%Y%m%d-%H%M%S)
+out=$(printf '%s' "$PROMPT" | rsh "$REMOTE start $ID $W $H $STEPS $SEED $UPS $MAXN $POST")
+rc=$?
+case "$out" in
+  "STARTED "*) ;;
+  BUSY*)   die "agx가 다른 그림을 만들고 있습니다. agx-image --status 로 확인하세요." ;;
+  ERROR*)  die "agx: ${out#ERROR }" ;;
+  *)       ssh_fail $rc "$out" ;;
+esac
+
+desc="${W}x${H}, 스텝 $STEPS, 시드 $SEED"
+[ "$POST" = 4k ]  && desc="4K 3840x2160 (밑그림 ${W}x${H}), 스텝 $STEPS, 시드 $SEED"
+[ "$POST" = 4kp ] && desc="4K 세로 2160x3840 (밑그림 ${W}x${H}), 스텝 $STEPS, 시드 $SEED"
+[ "$POST" = none ] && [ $UPS = 1 ] && desc="$desc, 4배 확대 포함"
+[ $MAXN = 1 ] && desc="$desc, 최대 전원"
+echo "작업 $ID 시작: $desc"
+
+TTY=0; [ -t 1 ] && TTY=1
+trap 'printf "\n"; echo "보기를 멈췄습니다. 작업은 agx에서 계속 돕니다."; echo "  받기: agx-image --fetch      멈추기: agx-image --cancel"; exit 130' INT
+
+STATE=""; ERRS=""
+while IFS= read -r line; do
+  case "$line" in
+    "P "*)
+      set -- $line; el=$2; sub=$3; shift 3; tok="$*"
+      case "$sub" in
+        load)    msg="모델 올리는 중" ;;
+        sample)  msg="그리는 중" ;;
+        decode)  msg="화소로 푸는 중" ;;
+        upscale) msg="확대하는 중" ;;
+        finish)  msg="맥북으로 받아 오는 중" ;;
+        *)       msg="준비 중" ;;
+      esac
+      if [ "$tok" != "-" ]; then
+        frac=${tok%% *}; rate=${tok##* }; rate=${rate%s/it}
+        msg="$msg $frac (한 단계 ${rate}초)"
+      fi
+      if [ $TTY = 1 ]; then printf '\r\033[K[%02d:%02d] %s' $((el / 60)) $((el % 60)) "$msg"
+      else printf '[%02d:%02d] %s\n' $((el / 60)) $((el % 60)) "$msg"; fi ;;
+    "S "*) STATE=${line#S } ;;
+    "E "*) ERRS="$ERRS  ${line#E }
+" ;;
+    ERROR*) STATE="failed ${line#ERROR }" ;;
+  esac
+done < <(rsh "$REMOTE follow $ID" </dev/null)
+[ $TTY = 1 ] && printf '\r\033[K'
+trap - INT
+
+case "$STATE" in
+  "done") ;;
+  failed*) echo "agx-image: 실패했습니다 (${STATE#failed })" >&2
+           [ -n "$ERRS" ] && printf '%s' "$ERRS" >&2
+           rsh "$REMOTE clean $ID" </dev/null >/dev/null 2>&1
+           exit 1 ;;
+  *)       die "agx와의 연결이 끊겼습니다. 작업은 agx에서 계속 돌 수 있습니다. agx-image --status 로 확인하세요." ;;
+esac
+
+fetch_job "$ID" || exit 1
+[ $OPEN = 1 ] && [ -n "$FETCHED" ] && open "$FETCHED"
+exit 0
