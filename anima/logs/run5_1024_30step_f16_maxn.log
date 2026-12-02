@@ -1,0 +1,613 @@
+[V] version: stable-diffusion.cpp version unknown, commit 2d043b1 --- main.cpp:602
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 30990 MiB):
+  Device 0: Xavier, compute capability 7.2, VMM: yes, VRAM: 30990 MiB
+[V] System Info: 
+   NEON = 1 |    ARM_FMA = 1 |    OPENMP = 1 |    REPACK = 1 |  --- main.cpp:603
+[V] parse '/data/models/anima/anima-base-v1.0.safetensors' using safetensors format, prefix = '' --- model_loader.cpp:230
+[I] Detected model family: Anima (anima-base-v1.0.safetensors) --- generation.cpp:126
+ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 26397584
+ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 26397584
+ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 26397584
+[V] parse '/data/models/anima/anima-base-v1.0.safetensors' using safetensors format, prefix = '' --- model_loader.cpp:230
+[V] Initializing backend: CUDA0 --- ggml_extend_backend.cpp:432
+[V] anima: num_layers = 28, hidden_size = 2048, num_heads = 16, head_dim = 128 --- anima.hpp:51
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 26394552
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 26394552
+[I] flash attention auto: CUDA0 -> on (probe: normal 46.726 ms, flash 32.584 ms) --- flash_attn.cpp:98
+[I] conv2d direct auto: CUDA0 -> off (no implicit GEMM path) --- conv_direct.cpp:90
+[I] conv3d direct auto: CUDA0 -> on (implicit GEMM) --- conv_direct.cpp:87
+[I] Diffusion model weights: 3988.53 MiB --- model_runtime.cpp:485
+[V] parse '/data/models/anima/qwen_3_06b_base.safetensors' using safetensors format, prefix = '' --- model_loader.cpp:230
+[V] llm: num_layers = 28, vocab_size = 151936, hidden_size = 1024, intermediate_size = 3072 --- llm.hpp:460
+[I] Conditioner model weights: 1137.00 MiB --- model_runtime.cpp:485
+[V] parse '/data/models/anima/qwen_image_vae.safetensors' using safetensors format, prefix = '' --- model_loader.cpp:230
+[I] using VAE for encoding / decoding --- component_builders.cpp:187
+[V] Wan VAE convolution type: 3D --- wan_vae.hpp:1328
+[I] VAE weights: 242.10 MiB --- model_runtime.cpp:485
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 26026820
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 26026820
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 26026820
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 26026820
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 26026820
+[V] auto-fit plan: 3 models, 4 phases, 24392.82 MiB RAM for weights --- run_plan.cpp:77
+[V]   CUDA0: available weight/compute budget 24904.82 MiB --- run_plan.cpp:79
+[V]   load_dit: 3988.53 MiB params, compute CUDA0, params CUDA0 --- run_plan.cpp:85
+[V]   load_text_encoder: 1137.00 MiB params, compute CUDA0, params CUDA0 --- run_plan.cpp:85
+[V]   load_vae: 242.10 MiB params, compute CUDA0, params CUDA0 --- run_plan.cpp:85
+[V]   phase encode_prompt: load_text_encoder --- run_plan.cpp:98
+[V]   phase encode_prompt: load_text_encoder --- run_plan.cpp:98
+[V]   phase sample: load_dit --- run_plan.cpp:98
+[V]   phase vae_decode: load_vae --- run_plan.cpp:98
+[V] parse 'masterpiece, best quality, scenery, no humans, mountain lake at sunrise, cherry blossoms, reflection on water, soft lighting, detailed background' to [['masterpiece, best quality, scenery, no humans, mountain lake at sunrise, cherry blossoms, reflection on water, soft lighting, detailed background', 1], ] --- conditioner.hpp:1751
+[V] split prompt "masterpiece, best quality, scenery, no humans, mountain lake at sunrise, cherry blossoms, reflection on water, soft lighting, detailed background" to 29 tokens ["master", "piece", ",", "Ġbest", "Ġquality", ",", "Ġscenery", ",", "Ġno", "Ġhumans", ",", "Ġmountain", "Ġlake", "Ġat", "Ġsunrise", ",", "Ġcherry", "Ġbloss", "oms", ",", "Ġreflection", "Ġon", "Ġwater", ",", "Ġsoft", "Ġlighting", ",", "Ġdetailed", "Ġbackground", ] --- bpe_tokenizer.cpp:245
+[V] split prompt "masterpiece, best quality, scenery, no humans, mountain lake at sunrise, cherry blossoms, reflection on water, soft lighting, detailed background" to tokens ["▁masterpiece", ",", "▁best", "▁quality", ",", "▁scenery", ",", "▁no", "▁humans", ",", "▁mountain", "▁lake", "▁at", "▁sunrise", ",", "▁cherry", "▁blossom", "s", ",", "▁reflection", "▁on", "▁water", ",", "▁soft", "▁lighting", ",", "▁detailed", "▁background", ] --- t5_unigram_tokenizer.cpp:346
+[V] qwen3 build cached graph cut plan done (taking 6 ms) --- ggml_graph_cut.cpp:1032
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 26024772
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 26024772
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 26024772
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 26024772
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 26024772
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 26024772
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 26024772
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 26021212
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 26021212
+[I] loading 310/310 tensors from /data/models/anima/qwen_3_06b_base.safetensors --- model_loader.cpp:1191
+  |#                                                 |   6/310 -   0.00MB/s[K  |############                                      |  69/310 - 798.17MB/s[K  |#########################                         | 150/310 - 957.96MB/s[K  |############################################      | 269/310 -   1.14GB/s[K  |##################################################| 310/310 -   1.38GB/s[K
+[I] loading tensors completed, taking 0.80s (read: 0.03s, memcpy: 0.00s, convert: 0.24s, copy_to_backend: 0.40s) --- model_loader.cpp:1461
+[V] model manager prepared params backend buffers (1137.00 MB, 310 tensors, 2 blocks, VRAM) on CUDA0 --- model_manager.cpp:749
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25811704
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25811704
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25811704
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25811704
+[V] qwen3 compute buffer size: 0.97 MB(VRAM) on CUDA0 (peak across 1 segment) --- execution_engine.cpp:783
+[V] qwen3 compute buffer size: 0.00 MB(RAM) on CPU (peak across 1 segment) --- execution_engine.cpp:783
+[I] computing condition graph completed, taking 969 ms --- conditioner.hpp:1823
+[V] conditioning cache stored (1/4) --- conditioning_cache.h:131
+[V] free compute buffer: 0.97 MB(VRAM) on CUDA0 --- compute_workspace.cpp:314
+[V] free compute buffer: 0.00 MB(RAM) on CPU --- compute_workspace.cpp:314
+[V] parse 'worst quality, low quality, blurry, jpeg artifacts' to [['worst quality, low quality, blurry, jpeg artifacts', 1], ] --- conditioner.hpp:1751
+[V] split prompt "worst quality, low quality, blurry, jpeg artifacts" to 11 tokens ["wor", "st", "Ġquality", ",", "Ġlow", "Ġquality", ",", "Ġblurry", ",", "Ġjpeg", "Ġartifacts", ] --- bpe_tokenizer.cpp:245
+[V] split prompt "worst quality, low quality, blurry, jpeg artifacts" to tokens ["▁worst", "▁quality", ",", "▁low", "▁quality", ",", "▁blur", "ry", ",", "▁", "j", "pe", "g", "▁art", "i", "fact", "s", ] --- t5_unigram_tokenizer.cpp:346
+[V] qwen3 build cached graph cut plan done (taking 5 ms) --- ggml_graph_cut.cpp:1032
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25811452
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25811452
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25811452
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25811452
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25811452
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25811452
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25811452
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25811452
+[V] qwen3 compute buffer size: 0.37 MB(VRAM) on CUDA0 (peak across 1 segment) --- execution_engine.cpp:783
+[V] qwen3 compute buffer size: 0.00 MB(RAM) on CPU (peak across 1 segment) --- execution_engine.cpp:783
+[I] computing condition graph completed, taking 83 ms --- conditioner.hpp:1823
+[V] conditioning cache stored (2/4) --- conditioning_cache.h:131
+[V] free compute buffer: 0.37 MB(VRAM) on CUDA0 --- compute_workspace.cpp:314
+[V] free compute buffer: 0.00 MB(RAM) on CPU --- compute_workspace.cpp:314
+[I] running in FLOW mode --- denoising_parameterization.cpp:67
+[I] get_sigmas with discrete scheduler --- denoiser.hpp:1132
+[I] sampling started: method=euler, steps=30 --- sampling.cpp:60
+[V] anima build cached graph cut plan done (taking 13 ms) --- ggml_graph_cut.cpp:1032
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25809440
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25809440
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25808416
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25808416
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25808416
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25808416
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25809440
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25809440
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25805408
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25805408
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25452012
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 25452012
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 24431668
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 24431668
+[I] loading 685/685 tensors from /data/models/anima/anima-base-v1.0.safetensors --- model_loader.cpp:1191
+  |#                                                 |   6/685 -   0.00MB/s[K  |#######                                           |  91/685 -   1.97GB/s[K  |############                                      | 161/685 -   2.24GB/s[K  |##################                                | 240/685 -   2.30GB/s[K  |########################                          | 320/685 -   2.37GB/s[K  |#############################                     | 397/685 -   2.39GB/s[K  |###################################               | 476/685 -   2.42GB/s[K  |#########################################         | 553/685 -   2.44GB/s[K  |##################################################| 685/685 -   2.27GB/s[K
+[I] loading tensors completed, taking 1.72s (read: 0.12s, memcpy: 0.00s, convert: 0.96s, copy_to_backend: 0.38s) --- model_loader.cpp:1461
+[V] model manager prepared params backend buffers (3988.53 MB, 685 tensors, 4 blocks, VRAM) on CUDA0 --- model_manager.cpp:749
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 23341444
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 23341444
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 23096788
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 23096788
+[V] anima compute buffer size: 266.09 MB(VRAM) on CUDA0 (peak across 1 segment) --- execution_engine.cpp:783
+[V] anima compute buffer size: 5.14 MB(RAM) on CPU (peak across 1 segment) --- execution_engine.cpp:783
+[V] anima build cached graph cut plan done (taking 32 ms) --- ggml_graph_cut.cpp:1032
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986828
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986828
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986828
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986828
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986828
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986796
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986796
+  |=>                                                |  1/30 -  16.16s/it - ETA 07:48[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987088
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987088
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+  |===>                                              |  2/30 -  13.15s/it - ETA 06:50[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987348
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987348
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987348
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987348
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987348
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987348
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987348
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987348
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987356
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987356
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987356
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987356
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987356
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987356
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987356
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987356
+  |=====>                                            |  3/30 -  13.11s/it - ETA 06:21[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986796
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986796
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986796
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986796
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986796
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986796
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986796
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986796
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986812
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986812
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986812
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986812
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986812
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986812
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986812
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986812
+  |======>                                           |  4/30 -  13.11s/it - ETA 06:00[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987320
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987320
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987320
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987320
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987320
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987320
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987320
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987320
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987320
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987320
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987320
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987320
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987320
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987320
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987320
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987320
+  |========>                                         |  5/30 -  13.10s/it - ETA 05:43[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987300
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987300
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987300
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987300
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987300
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987300
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987300
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987300
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987600
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987600
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987600
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987600
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987600
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987600
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987600
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987600
+  |==========>                                       |  6/30 -  13.13s/it - ETA 05:27[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987340
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987856
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987856
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987856
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987856
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987856
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987856
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987856
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987856
+  |===========>                                      |  7/30 -  13.11s/it - ETA 05:11[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987360
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987360
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987360
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987360
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987360
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987360
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987360
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987360
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987624
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987624
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987624
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987624
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987624
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987624
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987624
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987624
+  |=============>                                    |  8/30 -  13.09s/it - ETA 04:56[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987896
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987896
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987896
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987896
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987896
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987896
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987896
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987896
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987400
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987400
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987400
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987400
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987400
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987400
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987400
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987400
+  |===============>                                  |  9/30 -  13.11s/it - ETA 04:42[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987664
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987664
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987664
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987664
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987664
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987664
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987664
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987664
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988680
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988680
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988680
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988680
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988680
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988680
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988680
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988680
+  |================>                                 | 10/30 -  13.11s/it - ETA 04:28[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988184
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988184
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988184
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988184
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988184
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988184
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988184
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988184
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987220
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987220
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987220
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987220
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987220
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987220
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987220
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987220
+  |==================>                               | 11/30 -  13.09s/it - ETA 04:14[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986940
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986940
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986940
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986940
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986940
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986940
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986940
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986940
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987220
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987220
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987220
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987220
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987220
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987220
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987220
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987220
+  |====================>                             | 12/30 -  13.11s/it - ETA 04:00[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986980
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986980
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986980
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986980
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986980
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986980
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986980
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986980
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987528
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987528
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987528
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987528
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987496
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987496
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987496
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987496
+  |=====================>                            | 13/30 -  13.11s/it - ETA 03:46[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987756
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987756
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987756
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987756
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987756
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987756
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987756
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987756
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986760
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986760
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986760
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986760
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986760
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986760
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986760
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986760
+  |=======================>                          | 14/30 -  13.10s/it - ETA 03:33[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986788
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986788
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986788
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986788
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986788
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986788
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986788
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986788
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986548
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986548
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986548
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986548
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986548
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986548
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986548
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986548
+  |=========================>                        | 15/30 -  13.10s/it - ETA 03:19[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986300
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986300
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986300
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986300
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986300
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986300
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986300
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986300
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986308
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986308
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986308
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986308
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986308
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986308
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986308
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986308
+  |==========================>                       | 16/30 -  13.11s/it - ETA 03:06[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986576
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986576
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986576
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986576
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986576
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986576
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986576
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986576
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986844
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986844
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986844
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986844
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986844
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986844
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986844
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986844
+  |============================>                     | 17/30 -  13.11s/it - ETA 02:52[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987112
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987112
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987112
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987112
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987112
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987112
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987112
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987112
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987120
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987120
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987120
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987120
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987120
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987120
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987120
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987120
+  |==============================>                   | 18/30 -  13.09s/it - ETA 02:39[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987132
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987132
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987132
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987132
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987132
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987132
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987132
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987132
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987360
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987360
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987360
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987360
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987360
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987360
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987360
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987360
+  |===============================>                  | 19/30 -  13.11s/it - ETA 02:25[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988160
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988160
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988160
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988160
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988160
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988160
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988160
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988160
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987924
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987924
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987924
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987924
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987924
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987924
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987924
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987924
+  |=================================>                | 20/30 -  13.10s/it - ETA 02:12[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988196
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988196
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988196
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988196
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988196
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988196
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988196
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988196
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987668
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987668
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987668
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987668
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987668
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987668
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987668
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987668
+  |===================================>              | 21/30 -  13.09s/it - ETA 01:59[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987712
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987712
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987712
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987712
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987712
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987712
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987712
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987712
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987756
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987756
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987756
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987756
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987756
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987756
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987756
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987756
+  |====================================>             | 22/30 -  13.11s/it - ETA 01:45[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987480
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987480
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987480
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987480
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987480
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987480
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987480
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987480
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987500
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987500
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987500
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987500
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987500
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987500
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987500
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987500
+  |======================================>           | 23/30 -  13.09s/it - ETA 01:32[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987760
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987760
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987760
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987760
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987760
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987760
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987760
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987760
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988020
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988020
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988020
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988020
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988020
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988020
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988020
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988020
+  |========================================>         | 24/30 -  13.11s/it - ETA 01:19[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987528
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987528
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987528
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987528
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987528
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987528
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987528
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987528
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987028
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987028
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987028
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987028
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987028
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987028
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987028
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987028
+  |=========================================>        | 25/30 -  13.13s/it - ETA 01:06[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987548
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987548
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987548
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987548
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987548
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987548
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987548
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987548
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987312
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987312
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987312
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987312
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987312
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987312
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987312
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987312
+  |===========================================>      | 26/30 -  13.14s/it - ETA 00:52[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987828
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987828
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987828
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987828
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987828
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987828
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987828
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987828
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987840
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987840
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987840
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987840
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987840
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987840
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987840
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987840
+  |=============================================>    | 27/30 -  13.10s/it - ETA 00:39[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987596
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987596
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987596
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987596
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987596
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987596
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987596
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987596
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987864
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987864
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987864
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987864
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987864
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22986840
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987864
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987864
+  |==============================================>   | 28/30 -  13.11s/it - ETA 00:26[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987624
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987624
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987624
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987624
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987624
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987624
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987624
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987624
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987884
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987884
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987884
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987884
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987884
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987884
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987884
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987884
+  |================================================> | 29/30 -  13.12s/it - ETA 00:13[K[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987892
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987892
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987892
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987892
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987892
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987892
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987892
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22987892
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988408
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988408
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988408
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988408
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988408
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988408
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988408
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22988408
+  |==================================================| 30/30 -  13.12s/it[K
+[I] sampling completed, taking 396.32s --- sampling.cpp:99
+[V] free compute buffer: 266.09 MB(VRAM) on CUDA0 --- compute_workspace.cpp:314
+[V] free compute buffer: 5.14 MB(RAM) on CPU --- compute_workspace.cpp:314
+[V] wan_vae build cached graph cut plan done (taking 1 ms) --- ggml_graph_cut.cpp:1032
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22994776
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22994776
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22995028
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22995028
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22995028
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22995028
+[I] loading 104/194 tensors from /data/models/anima/qwen_image_vae.safetensors --- model_loader.cpp:1191
+  |#####                                             |  10/104 -   0.72MB/s[K  |##################################################| 104/104 - 672.03MB/s[K
+[I] loading tensors completed, taking 0.20s (read: 0.01s, memcpy: 0.00s, convert: 0.04s, copy_to_backend: 0.02s) --- model_loader.cpp:1461
+[V] model manager prepared params backend buffers (136.46 MB, 104 tensors, 1 blocks, VRAM) on CUDA0 --- model_manager.cpp:749
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22769508
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 22769508
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 19426388
+[V] ggml: ggml_backend_cuda_get_available_uma_memory: final available_memory_kb: 19426388
+[V] wan_vae compute buffer size: 4416.00 MB(VRAM) on CUDA0 (peak across 1 segment) --- execution_engine.cpp:783
+[V] wan_vae compute buffer size: 1.00 MB(RAM) on CPU (peak across 1 segment) --- execution_engine.cpp:783
+[V] free compute buffer: 4416.00 MB(VRAM) on CUDA0 --- compute_workspace.cpp:314
+[V] free compute buffer: 1.00 MB(RAM) on CPU --- compute_workspace.cpp:314
+[I] computing vae decode graph completed, taking 17.20s --- vae.hpp:372
+[I] save result image 0 to '/data/outputs/anima/run5_1024_30step_f16_maxn.png' (success) --- main.cpp:451
+[I] 1/1 images saved --- main.cpp:527
+WALL_SECONDS=420.887 USER=72.298 SYS=173.610

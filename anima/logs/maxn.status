@@ -1,0 +1,10 @@
+START 1796171882 원래모드=7
+MAXN 모드=0 코어=0-7 GPU최대=1377000000
+RUN4 1796171889
+RC=0
+-rw-rw-r-- 1 subin subin 57721 Dec  2 00:39 /data/outputs/anima/run4_512_20step_f16_maxn.png
+RUN5 1796171951
+RC=0
+-rw-rw-r-- 1 subin subin 1647845 Dec  2 00:46 /data/outputs/anima/run5_1024_30step_f16_maxn.png
+RUNS_END 1796172377
+DONE 1796172382 복구 모드=7 코어=0-3 sd-cli=0
