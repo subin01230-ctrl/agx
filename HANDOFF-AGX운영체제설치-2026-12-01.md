@@ -860,3 +860,231 @@ cmake --build build --target sd-cli -j4
 - 측정 뒤 전원 모드 7, 코어 0-3, GPU 최대 675.75MHz로 돌아온 것을 확인했다.
 
 저장소에 추가한 파일: `anima/anima-maxn.sh`, `anima/logs/run4_512_20step_f16_maxn.*`, `anima/logs/run5_1024_30step_f16_maxn.*`, `anima/logs/maxn.status`(agx의 `/data/outputs/anima/`에 있는 것과 같음).
+
+---
+
+## 16. 추가 — Z-Image-Turbo 설치와 실사 이미지 · 4K 생성 시험 (2026-12-02 오후~밤, 맥북 프로 ClaudeCode)
+
+> §15 이후의 내용이다. 사용자 지시 "1번 진행"(Anima를 맥북으로 옮기고 Z-Image-Turbo 설치), "4k 이미지로 생성", "최대전원에서도 테스트", "확대 모델로 재시도", "초안 만들어" 에 따라 작업하고 기록했다.
+> 위 본문과 충돌하면 이 절(하단, 최신)이 우선한다.
+> **비밀정보 없음.**
+> 시각은 한국 시간이다. agx의 로그·`meta.txt`는 UTC로 찍혀 있다(9시간 차이).
+> 전원 모드는 시험마다 표에 적었다. MAXN(전원 모드 0)으로 바꾼 것은 §16.5의 시험 2와 §16.7뿐이고, 끝난 뒤 모드 7로 되돌렸다.
+
+### 16.0 결과 (한 줄)
+
+Anima 모델을 맥북으로 옮겨 공간을 비우고, agx에 실사용 모델 Z-Image-Turbo(양자화판)를 설치했다. 다시 빌드하지 않고 §15의 `sd-cli`로 동작했다. 1024×1024 · 8스텝 한 장이 전원 모드 7에서 4분 31초, MAXN에서 2분 39초 걸린다. 4K(3840×2160)는 두 가지 방식으로 만들었다: 4K에서 다시 다듬는 방식은 MAXN에서 79분 20초가 걸렸고 그림에 결함이 있었다. 1920×1088로 그린 뒤 확대 모델로 키우는 방식은 전원 모드 7에서 15분 8초가 걸렸고 결함이 보이지 않았다.
+
+### 16.1 배경 (확인한 것)
+
+| 항목 | 내용 | 출처 |
+|---|---|---|
+| Z-Image | 6B(60억) 파라미터의 이미지 생성 모델군. Z-Image-Turbo는 그 증류판으로 8 NFE(8번의 계산)로 생성. 라이선스 표기 `apache-2.0` | [모델 카드](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) |
+| stable-diffusion.cpp의 Z-Image 지원 | "Z-Image and Z-Image-Turbo generate images from text using Qwen3 4B and the FLUX VAE". 예시 명령은 `--cfg-scale 1.0 --steps 8` | agx의 `/data/src/stable-diffusion.cpp/docs/models/z_image.md` (커밋 `2d043b1`) |
+| 확대 모델 지원 | ESRGAN과 MoSR 가중치를 지원. 단독 확대는 `-M upscale --upscale-model FILE -i INPUT` | 같은 저장소 `docs/models/esrgan.md` |
+| 고해상도 보정 옵션 | `--hires`, `--hires-upscaler`, `--hires-width`, `--hires-height`, `--hires-steps`(기본 0 = `--steps` 재사용), `--hires-denoising-strength`(기본 0.7) | `sd-cli --help` |
+| 조각 처리 옵션 | `--vae-tiling`, `--vae-tile-size`(기본 256×256), `--vae-tile-overlap`(기본 0.5), `--upscale-tile-size`(기본 128) | `sd-cli --help` |
+
+### 16.2 Anima 모델을 맥북으로 옮김
+
+- 이유: agx의 남은 공간이 9.11GB(§15.6)여서, 받으려는 파일(약 8.8GB)을 넣으면 여유가 거의 남지 않는다.
+- 옮긴 것: `/data/models/anima/`의 모델 3개(합계 5,628,159,670 B). `scp`로 64.7초.
+- 맥북 위치: `~/agx-models/anima/` (이 저장소 폴더 밖).
+- 맥북 사본의 SHA-256이 §15.2의 값 3개와 모두 일치하는 것을 확인한 뒤 agx의 3개 파일을 지웠다.
+- agx의 `/data/models/anima/`에는 `dl.sh`, `dl.log`만 남아 있다. **Anima를 agx에서 다시 쓰려면 3개 파일(5.3GB)을 되돌려 복사해야 한다.**
+
+### 16.3 받은 것 · 설치한 것
+
+인터넷은 §12.3과 같은 방식(맥북 역방향 SSH 터널 `-R 127.0.0.1:1080`, `curl --socks5-hostname`)을 썼고, 받을 때마다 열었다가 닫았다.
+
+| 파일 | 역할 | 출처 | 크기 | 받는 데 걸린 시간 | 위치 (agx) |
+|---|---|---|---|---|---|
+| `z_image_turbo-Q8_0.gguf` | 본체(8비트 양자화) | Hugging Face `leejet/Z-Image-Turbo-GGUF` | 6,577,440,704 B | 26분 29초 | `/data/models/z-image` |
+| `Qwen3-4B-Instruct-2507-Q4_K_M.gguf` | 텍스트 인코더(4비트 양자화) | Hugging Face `unsloth/Qwen3-4B-Instruct-2507-GGUF` | 2,497,281,120 B | 4분 8초 | `/data/models/z-image` |
+| `ae.safetensors` | VAE | Hugging Face `Comfy-Org/Z-Image-Turbo`의 `split_files/vae/` | 335,304,388 B | 36초 | `/data/models/z-image` |
+| `4xNomos2_hq_mosr.pth` | 확대 모델(4배, MoSR) | GitHub `Phhofm/models` 릴리스 `4xNomos2_hq_mosr` | 17,213,494 B | 1분 미만 | `/data/models/upscalers` |
+
+- 본체 · 인코더 · VAE는 16:42:22 ~ 17:13:35에 받았다(31분 13초). 확대 모델은 19:23쯤 받았다.
+- 본체 8비트 + 인코더 4비트 조합은 사용자가 고른 것이다(세 조합 중 "1번").
+- 저장소 문서 `z_image.md`는 VAE 출처로 `black-forest-labs/FLUX.1-schnell`을 안내한다. 여기서는 `Comfy-Org/Z-Image-Turbo`에 있는 `ae.safetensors`를 받았다.
+
+SHA-256:
+
+```
+df1c5baa86d1398c979495a6072dbcee79444fdb884a2445582ba0769c44e9a1  z_image_turbo-Q8_0.gguf
+3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597  Qwen3-4B-Instruct-2507-Q4_K_M.gguf
+afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38  ae.safetensors
+c60dbfc7e6f7d27e03517d1bec3f3cbd16e8cd4288eefd1358952f73f8497ddc  4xNomos2_hq_mosr.pth
+```
+
+- 위의 3개는 Hugging Face에 기록된 SHA-256과 일치한다.
+- `4xNomos2_hq_mosr.pth`는 배포처에 체크섬이 공개돼 있지 않다. 크기가 배포 페이지의 값(17,213,494 B)과 같은 것만 확인했고, 위 값은 받은 파일에서 계산한 것이다.
+
+라이선스 표기(배포처에 적힌 그대로): Z-Image-Turbo 원본과 위 Hugging Face 저장소 3곳은 `apache-2.0`. 확대 모델은 릴리스 설명에 `License: CC-BY-0.4`, `Subject: Photography`, 손상되지 않은 입력용이라고 적혀 있다.
+
+### 16.4 실행 방법
+
+- 빌드: 하지 않았다. §15.3에서 만든 `sd-cli`(커밋 `2d043b1`)를 그대로 썼다.
+- 생성 명령(스크립트 `zimage-run.sh`):
+
+```bash
+sd-cli --diffusion-model /data/models/z-image/z_image_turbo-Q8_0.gguf \
+       --vae /data/models/z-image/ae.safetensors \
+       --llm /data/models/z-image/Qwen3-4B-Instruct-2507-Q4_K_M.gguf \
+       -p "<프롬프트>" --cfg-scale 1.0 --steps 8 -W <폭> -H <높이> --seed 42 -o <출력> -v [추가 옵션]
+```
+
+- 샘플러 · 스케줄러는 지정하지 않았다. 로그에는 `running in FLOW mode`, `method=euler`, `discrete scheduler`, `flash attention auto: CUDA0 -> on`으로 찍혔다.
+- `--type`과 `--offload-to-cpu`는 주지 않았다.
+- 프롬프트(모든 시험 공통, 시드 42): `A candid photograph of an elderly fisherman mending a fishing net on a wooden pier at golden hour, weathered hands, natural skin texture, soft warm sunlight, calm sea in the background, shallow depth of field, 50mm lens`
+- 로그에 찍힌 가중치 크기: 텍스트 인코더 2,314.97MB, 본체 6,272.75MB, VAE 94.57MB(디코드 때) · 65.43MB(인코드 때), 확대 모델 8.34MB.
+- 전력은 모듈 전원 레일 합계다(§12와 같은 기준). "부하 평균"은 GPU 사용률이 90% 이상인 초의 평균이다.
+
+### 16.5 1024×1024 · 8스텝 시험
+
+| # | 전원 모드 | 시각 | 스텝당 (첫 스텝 제외) | 샘플링 | VAE 디코드 | 전체 | 메모리 최대(tegrastats RAM) | 전력(부하 평균/최대) | GPU 레일 평균 | 최고 온도 GPU/CPU |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7 | 17:15:14 ~ 17:19:45 | 30.5초 | 248.1초 | 14.8초 | **270.9초** | 14,149MB | 15.0W / 18.3W | 6.9W | 43.0 / 41.5°C |
+| 2 | **0 MAXN** | 17:45:38 ~ 17:48:17 | **17.4초** | 141.9초 | 9.0초 | **158.6초** | 14,494MB | 38.5W / 42.8W | 24.5W | 63.0 / 56.0°C |
+
+- 첫 스텝은 시험 1에서 34.6초, 시험 2에서 20.0초였다.
+- 텍스트 인코딩은 1.6초(시험 1), 1.5초(시험 2).
+- 전체 시간 기준으로 MAXN이 1.71배 빠르다(계산값).
+- 두 PNG는 SHA-256이 같다(`21c28a73…`).
+- 계산용 작업 공간(로그 값): 본체 489.84MB, VAE 디코드 6,656.00MB.
+- GPU 클럭은 시험 1에서 675MHz, 시험 2에서 1377MHz였고, 부하 중 GPU 사용률은 평균 99%였다.
+
+시험 1의 결과:
+
+![run1](z-image/outputs/run1_1024_8step_q8.png)
+
+### 16.6 4K 사전 확인 — 3840×2160을 직접 한 스텝만 (전원 모드 7)
+
+4K 크기의 계산이 메모리에 들어가는지와 스텝 시간을 보려고, `--steps 1 --vae-tiling --vae-tile-size 1024x1024 --vae-tile-overlap 0.25`로 한 번 돌렸다(17:24:23 ~ 17:44:50).
+
+| 항목 | 값 |
+|---|---|
+| 한 스텝 | 1,024.1초 |
+| VAE 디코드(15조각) | 192.3초 (조각당 12.7초) |
+| 전체 | 1,227.2초 |
+| 본체 계산용 작업 공간 | 4,269.40MB |
+| 메모리 최대 | 16,422MB |
+| 전력(부하 평균/최대) | 14.1W / 19.6W |
+| 최고 온도 GPU/CPU | 53.0 / 51.0°C |
+
+- 화소 수는 1024×1024의 7.91배인데 스텝 시간은 약 33.6배다(1,024.06 ÷ 30.49, 계산값).
+- 이 스텝 시간으로 8스텝을 모두 돌리면 샘플링만 8,192초(2시간 16분 32초)가 된다(계산값, 실제로 하지는 않았다).
+- 한 스텝짜리 결과 그림은 의미가 없어 문서에 넣지 않았다.
+
+### 16.7 4K 생성 ① — 4K에서 다시 다듬는 방식 (`--hires`, MAXN)
+
+방법: agx에서 root 서비스로 `zimage-maxn.sh`를 실행했다(17:45:29 ~ 19:07:50). §15.9와 같은 구조다: 원래 전원 모드 기록 → `nvpmodel -m 0` → §16.5의 시험 2 → 이 4K 생성 → 원래 모드로 복구. 어느 온도 센서든 85°C를 넘으면 `sd-cli`를 멈추는 안전장치를 넣었고, 작동하지 않았다.
+
+추가 옵션: `-W 1920 -H 1088 --hires --hires-upscaler Lanczos --hires-width 3840 --hires-height 2160 --hires-denoising-strength 0.5 --vae-tiling --vae-tile-size 1024x1024 --vae-tile-overlap 0.25`
+
+| 단계 | 시간 |
+|---|---|
+| 밑그림 1920×1088 · 8스텝 | 394.2초 (스텝당 평균 49.3초) |
+| VAE 디코드(4조각) | 30.5초 |
+| VAE 인코드(3840×2160, 15조각) | 58.0초 |
+| 3840×2160 · 8스텝 | 4,157.7초 (스텝당 515.7 ~ 522.7초) |
+| VAE 디코드(15조각) | 109.5초 |
+| **전체** (17:48:22 ~ 19:07:42) | **4,760.3초 (79분 20초)** |
+
+| 항목 | 값 |
+|---|---|
+| 메모리 최대 | 16,829MB |
+| 전력(부하 평균/최대) | 38.3W / 45.8W |
+| GPU 레일 평균 | 27.2W |
+| 최고 온도 GPU/CPU | 68.5 / 61.0°C |
+| GPU 클럭 | 부하 4,629초 중 4,628초가 1377MHz |
+
+- `--hires-steps`를 주지 않으면(기본 0) 둘째 단계도 8스텝을 모두 돈다. 로그에 `sampling started: method=euler, steps=8`이 두 번 찍혔다.
+- 계산용 작업 공간(로그 값): 밑그림 966.19MB, 4K 4,269.40MB, VAE 디코드 6,656.00MB, VAE 인코드 3,394.00MB.
+- 4K 한 스텝은 전원 모드 7의 1,024.1초(§16.6)에 비해 MAXN에서 평균 519.7초로 1.97배 빠르다(계산값).
+- 측정 뒤 전원 모드 7, 코어 0-3, GPU 최대 675.75MHz로 돌아온 것을 확인했다.
+
+결과(작성자가 원본 크기로 잘라 눈으로 본 것): 전체 구도는 자연스럽고 왼손과 그물은 선명하다. 오른손 · 팔뚝 · 셔츠에는 그물 무늬와 점 모양의 결함이 덧씌워져 있다.
+
+![run3](z-image/outputs/run3_4k_hires_q8_maxn.png)
+
+### 16.8 4K 생성 ② — 1920×1088로 그린 뒤 확대 모델로 키우는 방식 (전원 모드 7)
+
+방법: agx에서 `zimage-4k-up.sh`를 실행했다. 전원 모드는 바꾸지 않았다.
+
+1. 밑그림: `-W 1920 -H 1088 --steps 8 --vae-tiling --vae-tile-size 1024x1024 --vae-tile-overlap 0.25` (§16.7의 밑그림과 같은 설정)
+2. 확대: `sd-cli -M upscale --upscale-model /data/models/upscalers/4xNomos2_hq_mosr.pth -i <밑그림> -o <출력> --upscale-tile-size 512 -v` → 7680×4352
+3. 맥북에서 크기 맞추기: `sips -z 2176 3840`으로 절반으로 줄인 뒤 `sips -c 2160 3840`으로 위아래 8화소씩 잘라 3840×2160. **이 단계만 agx가 아니라 맥북에서 했다.**
+
+| 단계 | 시각 | 시간 | 메모리 최대 | 전력(부하 평균/최대) | GPU 레일 평균 | 최고 온도 GPU/CPU |
+|---|---|---|---|---|---|---|
+| 밑그림 1920×1088 · 8스텝 | 19:23:50 ~ 19:36:56 | 786.3초 (샘플링 724.8초 · 스텝당 90.2초, VAE 디코드 4조각 52.9초) | 14,636MB | 14.6W / 19.9W | 7.0W | 53.0 / 51.0°C |
+| 4배 확대 → 7680×4352 | 19:37:01 ~ 19:39:03 | 121.8초 (확대 108.1초 · 15조각 · 조각당 7.0초) | 6,167MB | 12.9W / 15.4W | 5.3W | 51.0 / 50.0°C |
+| **합계** | | **908.0초 (15분 8초)** | | | | |
+
+- 확대 모델은 로그에 `Upscaler architecture: mosr, weight type: f16`, 작업 공간 864.50MB로 찍혔다.
+- 밑그림의 스텝당 시간은 전원 모드 7에서 90.2초(첫 스텝 93.6초), MAXN에서 평균 49.3초(§16.7)다.
+
+결과(작성자가 §16.7과 같은 위치를 원본 크기로 잘라 눈으로 본 것): §16.7에서 보인 그물 무늬 · 점 결함이 없다. 손의 주름, 팔뚝의 피부결과 털, 그물이 자연스럽다. 아주 미세한 부분은 §16.7에서 잘 나온 곳(왼손)보다 조금 부드럽다.
+
+![run5](z-image/outputs/run5_4k_mosr.png)
+
+### 16.9 두 4K 방식 비교 (값만)
+
+| | ① 4K에서 다시 다듬기 (§16.7) | ② 확대 모델로 키우기 (§16.8) |
+|---|---|---|
+| 전원 모드 | 0 MAXN | 7 |
+| 전체 시간 | 4,760.3초 (79분 20초) | 908.0초 (15분 8초) |
+| 메모리 최대 | 16,829MB | 14,636MB |
+| 전력(부하 평균) | 38.3W | 14.6W(밑그림), 12.9W(확대) |
+| 최고 온도 GPU | 68.5°C | 53.0°C |
+| 추가로 필요한 파일 | 없음 | 확대 모델 17MB |
+| 결과(작성자 관찰) | 오른손 · 팔뚝 · 셔츠에 결함 | 결함이 보이지 않음 |
+
+같은 프롬프트 · 같은 시드로 한 번씩만 해 본 결과다.
+
+### 16.10 작업 뒤 상태
+
+| 항목 | 상태 |
+|---|---|
+| 터널 | 닫음 |
+| 전원 모드 | 7 (코어 0-3, GPU 최대 675.75MHz) |
+| 저장 공간 | 사용 20.50GB, 남음 5.48GB(79% 사용). Z-Image 모델 8.76GB, 확대 모델 17MB, 소스+빌드 1.67GB, CMake 0.12GB |
+| 메모리 | `sd-cli`가 없는 상태에서 `free`의 used 4,556MB, available 25,925MB |
+| 생성한 이미지 | 맥북으로 옮기고(SHA-256 일치 확인) agx에서는 지웠다(사용자 지시 "생성한 이미지는 agx에 두지말고 맥북에 옮겨줘"). agx의 `/data/outputs/z-image/`에는 로그만 있다 |
+| Anima 모델 | 맥북 `~/agx-models/anima/` (§16.2) |
+| agx의 스크립트 | `/data/outputs/zimage-*.sh`, `/data/models/z-image/dl.sh` |
+
+### 16.11 저장소에 넣은 파일 (`z-image/`)
+
+| 파일 | 내용 |
+|---|---|
+| `zimage-dl.sh` | 모델 3개 내려받기(agx의 `/data/models/z-image/dl.sh`와 같음) |
+| `zimage-run.sh` | 생성 + tegrastats 기록. 추가 옵션은 `EXTRA` 환경변수 |
+| `zimage-test.sh`, `zimage-job.sh` | 프롬프트를 넣어 `zimage-run.sh`를 부르는 실행기(시험 1 / 그 뒤 시험) |
+| `zimage-maxn.sh` | MAXN으로 바꿔 시험 2와 §16.7을 돌리고 원래 모드로 복구 |
+| `zimage-upscale.sh`, `zimage-4k-up.sh` | 확대 + tegrastats 기록 / 밑그림 생성 뒤 확대까지 이어서 실행 |
+| `logs/` | `sd-cli -v` 로그, 시작 · 끝 시각, 초 단위 tegrastats, `maxn.status`, `4kup.status` |
+| `outputs/run1_1024_8step_q8.png` | §16.5 시험 1 (1024×1024) |
+| `outputs/run3_4k_hires_q8_maxn.png` | §16.7 (3840×2160) |
+| `outputs/run4_1920_8step_q8.png` | §16.8의 밑그림 (1920×1088) |
+| `outputs/run5_4k_mosr.png` | §16.8의 결과 (3840×2160) |
+
+저장소에 넣지 않은 이미지: §16.5 시험 2의 PNG(시험 1과 SHA-256이 같음), §16.6의 한 스텝짜리 그림, §16.8의 줄이기 전 7680×4352 원본(65,780,914 B). 모두 맥북에 있다.
+
+### 16.12 하지 않은 것 · 확인하지 못한 것
+
+| 항목 | 상태 |
+|---|---|
+| `--type f16` 등 가중치 형식 변경(Z-Image) | 시험 안 함 |
+| 텍스트 인코더만 CPU에 두는 구성(`--backend`) | Z-Image로는 시험 안 함 |
+| 텍스트 인코더 4비트판과 8비트판의 결과 차이 | 비교 안 함 |
+| 다른 프롬프트 · 시드 | 시험 안 함(프롬프트 1개, 시드 42만) |
+| ① 방식에서 `--hires-steps`, `--hires-denoising-strength`를 바꾼 경우 | 시험 안 함 |
+| ① 방식을 전원 모드 7에서, ② 방식을 MAXN에서 | 시험 안 함 |
+| ① 방식의 결함 원인 | 확인 안 함 |
+| 확대 조각 크기(`--upscale-tile-size`)를 바꾼 경우, 조각 경계 | 512만 시험. 경계는 따로 조사 안 함 |
+| 3840×2160을 직접 8스텝 | 안 함(§16.6은 1스텝) |
+| 미리보기 저장 옵션(`--preview` 등), LoRA | 시험 안 함 |
+| 확대 모델 파일의 공식 체크섬 | 공개된 값이 없어 대조 못 함 |
+| 긴 시간 연속 생성 | 미확인(가장 긴 연속 부하는 §16.7의 약 77분) |
