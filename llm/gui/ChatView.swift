@@ -1,0 +1,158 @@
+import SwiftUI
+import WebKit
+
+struct ChatView: NSViewRepresentable {
+    let url: URL
+    let reloadID: Int
+    @Binding var error: String?
+
+    @MainActor
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandlerWithReply, WKScriptMessageHandler {
+        var owner: ChatView
+        var loadedID: Int?
+        var draft = ""
+        var armedAt = Date.distantPast
+        var reads: [String: Task<Void, Never>] = [:]
+
+        init(_ owner: ChatView) { self.owner = owner }
+
+        func isChat(_ message: WKScriptMessage) -> Bool {
+            let origin = message.frameInfo.securityOrigin
+            return message.frameInfo.isMainFrame && origin.protocol == owner.url.scheme &&
+                origin.host == owner.url.host && origin.port == owner.url.port
+        }
+
+        // The isolated script records only the text present in the user's composer.
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard isChat(message), let text = message.body as? String else { return }
+            draft = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            armedAt = Date()
+        }
+
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                                   replyHandler: @escaping (Any?, String?) -> Void) {
+            guard isChat(message), let args = message.body as? [String: String] else {
+                replyHandler(nil, "채팅 요청을 확인할 수 없습니다."); return
+            }
+            if let id = args["cancel"] {
+                reads[id]?.cancel()
+                replyHandler(NSNull(), nil); return
+            }
+            guard let id = args["id"], let text = args["text"], !draft.isEmpty,
+                  Date().timeIntervalSince(armedAt) < 90, text.contains(draft) else {
+                replyHandler(NSNull(), nil); return
+            }
+            let prompt = draft
+            draft = ""
+            reads[id] = Task {
+                defer { reads[id] = nil }
+                do {
+                    guard let script = Bundle.main.url(forResource: "agx-search", withExtension: "py") else {
+                        throw CocoaError(.fileNoSuchFile)
+                    }
+                    try Task.checkCancellation()
+                    let child = try Child("/usr/bin/python3", ["-u", script.path, prompt],
+                                          environment: ["AGX_SEARCH_OUTPUT": "chat-links", "PYTHONIOENCODING": "utf-8"])
+                    defer { child.stop() }
+                    var context: String?
+                    var failure = "페이지 본문을 읽지 못했습니다."
+                    for await line in child.lines {
+                        if let fields = try? JSONDecoder().decode([String: String].self, from: Data(line.utf8)) {
+                            context = fields["context"]
+                            if let error = fields["error"] { failure = error }
+                        }
+                    }
+                    try Task.checkCancellation()
+                    if let context, child.process.terminationStatus == 0 { replyHandler(context, nil) }
+                    else { replyHandler(nil, failure) }
+                } catch { replyHandler(nil, error.localizedDescription) }
+            }
+        }
+
+        func reset() {
+            draft = ""
+            for task in reads.values { task.cancel() }
+        }
+
+        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            guard let target = action.request.url else { decisionHandler(.cancel); return }
+            let local = target.scheme == owner.url.scheme && target.host == owner.url.host && target.port == owner.url.port
+            if local {
+                if action.targetFrame == nil {
+                    webView.load(action.request)
+                    decisionHandler(.cancel)
+                } else {
+                    decisionHandler(.allow)
+                }
+            } else {
+                if action.navigationType == .linkActivated && ["https", "http"].contains(target.scheme) {
+                    NSWorkspace.shared.open(target)
+                }
+                decisionHandler(.cancel)
+            }
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { owner.error = nil }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            if (error as NSError).code != NSURLErrorCancelled { owner.error = error.localizedDescription }
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            if (error as NSError).code != NSURLErrorCancelled { owner.error = error.localizedDescription }
+        }
+
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            owner.error = "채팅 화면이 종료되었습니다."
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeNSView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        let controller = config.userContentController
+        let capture = #"""
+        (() => {
+            const remember = event => {
+                if (!event.isTrusted) return;
+                const form = event.target.closest?.("form");
+                if (!form) return;
+                const editor = form.querySelector('[contenteditable="true"],textarea');
+                const text = editor?.value ?? editor?.innerText ?? "";
+                window.webkit.messageHandlers.agxDraft.postMessage(/https?:\/\//i.test(text) ? text : "");
+            };
+            window.addEventListener("submit", remember, true);
+            window.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) remember(e); }, true);
+        })()
+        """#
+        controller.add(context.coordinator, contentWorld: .defaultClient, name: "agxDraft")
+        controller.addScriptMessageHandler(context.coordinator, contentWorld: .page, name: "agxChatLinks")
+        controller.addUserScript(WKUserScript(source: capture, injectionTime: .atDocumentStart,
+                                              forMainFrameOnly: true, in: .defaultClient))
+        if let scriptURL = Bundle.main.url(forResource: "chat-links", withExtension: "js"),
+           let script = try? String(contentsOf: scriptURL, encoding: .utf8) {
+            controller.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        let web = WKWebView(frame: .zero, configuration: config)
+        web.navigationDelegate = context.coordinator
+        return web
+    }
+
+    static func dismantleNSView(_ web: WKWebView, coordinator: Coordinator) {
+        coordinator.reset()
+        web.configuration.userContentController.removeAllScriptMessageHandlers()
+    }
+
+    func updateNSView(_ web: WKWebView, context: Context) {
+        context.coordinator.owner = self
+        guard context.coordinator.loadedID != reloadID else { return }
+        context.coordinator.reset()
+        context.coordinator.loadedID = reloadID
+        var request = URLRequest(url: url)
+        request.setValue("text/html", forHTTPHeaderField: "Accept")
+        request.setValue("gzip", forHTTPHeaderField: "Accept-Encoding")
+        web.load(request)
+    }
+}
