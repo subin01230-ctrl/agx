@@ -1,0 +1,17 @@
+# 질문: 도메인 네임 시스템은 어떻게 동작하나?
+# 검색어: 도메인 네임 시스템
+# DuckDuckGo 실패(ddg challenge) -> 위키백과 검색
+# 검색 엔진: wikipedia, 결과 5건
+  사용: https://ko.wikipedia.org/wiki/%EB%8F%84%EB%A9%94%EC%9D%B8_%EB%84%A4%EC%9E%84_%EC%8B%9C%EC%8A%A4%ED%85%9C (2410자, 위키백과 API 본문)
+  사용: https://ko.wikipedia.org/wiki/%EB%8F%84%EB%A9%94%EC%9D%B8_%EB%84%A4%EC%9E%84 (1582자, 위키백과 API 본문)
+  사용: https://ko.wikipedia.org/wiki/%EA%B5%AD%EC%A0%9C%ED%99%94_%EB%8F%84%EB%A9%94%EC%9D%B8_%EB%84%A4%EC%9E%84 (2137자, 위키백과 API 본문)
+
+## 요약
+도메인 네임 시스템(DNS)은 도메인 이름을 IP 주소로 변환하여 인터넷에서 컴퓨터를 찾는 데 사용된다 [1]。DNS는 분산형 데이터베이스로, 인터넷의 도메인 이름 계층과 IP 주소 간의 변환 서비스를 제공한다 [1]。도메인 이름은 트리 구조로 구성되며, 각 노드는 하나 이상의 리소스 레코드를 포함한다 [1]。DNS는 사용자가 읽기 쉬운 이름을 네트워크 주소로 변환하여 인터넷 자원을 찾는 데 도움을 준다 [3]。국제화 도메인 네임(IDN)은 비ASCII 문자를 사용할 수 있도록 하여 다양한 언어로 도메인 이름을 등록할 수 있게 한다 [3]。
+
+## 출처
+[1] 도메인 네임 시스템 — https://ko.wikipedia.org/wiki/%EB%8F%84%EB%A9%94%EC%9D%B8_%EB%84%A4%EC%9E%84_%EC%8B%9C%EC%8A%A4%ED%85%9C
+[2] 도메인 네임 — https://ko.wikipedia.org/wiki/%EB%8F%84%EB%A9%94%EC%9D%B8_%EB%84%A4%EC%9E%84
+[3] 국제화 도메인 네임 — https://ko.wikipedia.org/wiki/%EA%B5%AD%EC%A0%9C%ED%99%94_%EB%8F%84%EB%A9%94%EC%9D%B8_%EB%84%A4%EC%9E%84
+
+# 시간 110.8초 | 프롬프트 4014토큰 65.5tok/s | 생성 205토큰 4.15tok/s

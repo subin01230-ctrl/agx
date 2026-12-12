@@ -1,0 +1,17 @@
+# 질문: 엔비디아 젯슨은 어떤 제품군이고 주로 어디에 쓰이나?
+# 검색어: 엔비디아 젯슨
+# DuckDuckGo 실패(ddg challenge) -> 위키백과 검색
+# 검색 엔진: wikipedia, 결과 5건
+  사용: https://ko.wikipedia.org/wiki/%EC%97%94%EB%B9%84%EB%94%94%EC%95%84_%EC%A0%AF%EC%8A%A8 (1695자, 위키백과 API 본문)
+  사용: https://ko.wikipedia.org/wiki/%EC%97%94%EB%B9%84%EB%94%94%EC%95%84 (3000자, 위키백과 API 본문)
+  사용: https://ko.wikipedia.org/wiki/%ED%85%8C%EA%B7%B8%EB%9D%BC (3000자, 위키백과 API 본문)
+
+## 요약
+엔비디아 젯슨은 저전력 임베디드 컴퓨팅 보드의 시리즈로, 기계 학습 애플리케이션을 가속하도록 설계되었다 [1]。이 제품군은 엔비디아의 테그라 프로세서를 기반으로 하며, 젯슨 TK1, TX1, TX2, 나노, 오린 등 다양한 모델이 있다 [1]。젯슨은 드론, 소형 카메라, 로봇, 자동화 시스템 등에 사용되며, 특히 AI 애플리케이션에 적합하다 [1]。젯슨은 ARM 아키텍처를 사용하는 CPU와 GPU를 포함하며, 전력 효율이 높은 것이 특징이다 [1]。소프트웨어 측면에서는 리눅스 기반의 젯팩 SDK를 지원하며, QNX도 일부 모델에서 사용 가능하다 [1]。
+
+## 출처
+[1] 엔비디아 젯슨 — https://ko.wikipedia.org/wiki/%EC%97%94%EB%B9%84%EB%94%94%EC%95%84_%EC%A0%AF%EC%8A%A8
+[2] 엔비디아 — https://ko.wikipedia.org/wiki/%EC%97%94%EB%B9%84%EB%94%94%EC%95%84
+[3] 테그라 — https://ko.wikipedia.org/wiki/%ED%85%8C%EA%B7%B8%EB%9D%BC
+
+# 시간 158.6초 | 프롬프트 5727토큰 57.3tok/s | 생성 228토큰 3.87tok/s
