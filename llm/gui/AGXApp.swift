@@ -196,6 +196,7 @@ private func copyText(_ value: String) {
 
 private struct SearchView: View {
     @ObservedObject var session: AGXSession
+    @ViewState private var expandedSource: String?
 
     var body: some View {
         ScrollView {
@@ -209,10 +210,17 @@ private struct SearchView: View {
                     Text("검색어 또는 URL").font(.headline)
                     TextField("URL을 넣으면 해당 페이지를 읽습니다", text: $session.query)
                         .textFieldStyle(.roundedBorder).disabled(session.searching)
-                    Text(session.hasPageURL
-                         ? "URL은 최대 3개까지, 본문은 총 9,000자를 URL 수로 나눠 읽습니다."
-                         : "검색 자료는 최대 3개까지, 자료마다 최대 3,000자를 읽습니다.")
-                        .font(.caption).foregroundStyle(.secondary)
+                    if session.hasPageURL {
+                        Toggle("같은 사이트의 하위 문서도 읽기", isOn: $session.includeLinkedPages)
+                            .disabled(session.searching)
+                        Text(session.includeLinkedPages
+                             ? "입력 URL 최대 3개와 목차·본문에 연결된 하위 문서 최대 4개에서 총 9,000자를 읽습니다."
+                             : "입력 URL 최대 3개에서 총 9,000자를 읽습니다.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text("검색 자료는 최대 3개까지, 자료마다 최대 3,000자를 읽습니다.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 HStack(spacing: 8) {
                     Text("최대 답변 길이").font(.headline)
@@ -253,16 +261,33 @@ private struct SearchView: View {
                     }
                     Text(session.answer).textSelection(.enabled).lineSpacing(5)
                     Text("출처").font(.headline).padding(.top, 4)
+                    if !session.coverage.isEmpty {
+                        Text(session.coverage).font(.caption).foregroundStyle(.secondary)
+                    }
                     ForEach(Array(session.sources.enumerated()), id: \.offset) { index, source in
-                        if let url = URL(string: source.url), let scheme = url.scheme, ["https", "http"].contains(scheme) {
-                            Link("[\(index + 1)] \(source.title)", destination: url).help(source.url)
-                        } else {
-                            Text("[\(index + 1)] \(source.title)").textSelection(.enabled)
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                if let url = URL(string: source.url), let scheme = url.scheme, ["https", "http"].contains(scheme) {
+                                    Link("[\(index + 1)] \(source.title)", destination: url).help(source.url)
+                                } else {
+                                    Text("[\(index + 1)] \(source.title)").textSelection(.enabled)
+                                }
+                                Spacer()
+                                if source.excerpt != nil {
+                                    Button(expandedSource == source.url ? "발췌 닫기" : "발췌 보기") {
+                                        expandedSource = expandedSource == source.url ? nil : source.url
+                                    }.controlSize(.small)
+                                }
+                            }
+                            if expandedSource == source.url, let excerpt = source.excerpt {
+                                Text(excerpt).font(.callout).textSelection(.enabled).padding(.vertical, 4)
+                            }
                         }
                     }
                 }
             }.frame(maxWidth: 720, alignment: .leading).padding(30)
              .frame(maxWidth: .infinity)
         }.background(Color(nsColor: .windowBackgroundColor))
+         .onChange(of: session.searching) { _, searching in if searching { expandedSource = nil } }
     }
 }

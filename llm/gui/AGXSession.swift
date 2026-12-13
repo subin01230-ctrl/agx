@@ -28,6 +28,7 @@ enum Connection: Equatable {
 struct Source: Decodable {
     let title: String
     let url: String
+    let excerpt: String?
 }
 
 private struct SearchEvent: Decodable {
@@ -35,6 +36,7 @@ private struct SearchEvent: Decodable {
     var error: String?
     var answer: String?
     var sources: [Source]?
+    var coverage: String?
 }
 
 private struct JobError: LocalizedError {
@@ -94,12 +96,14 @@ final class AGXSession: ObservableObject {
 
     @Published var question = ""
     @Published var query = ""
+    @Published var includeLinkedPages = true
     @Published var maxAnswerTokens = ProcessInfo.processInfo.environment["AGX_MAX_TOKENS"] ?? "2000"
     @Published private(set) var searching = false
     @Published private(set) var searchProgress = ""
     @Published private(set) var searchError = ""
     @Published private(set) var answer = ""
     @Published private(set) var sources: [Source] = []
+    @Published private(set) var coverage = ""
 
     private var tunnel: Child?
     private var launcher: Child?
@@ -238,6 +242,7 @@ final class AGXSession: ObservableObject {
         searching = true
         answer = ""
         sources = []
+        coverage = ""
         searchError = ""
         searchProgress = hasPageURL ? "보낸 URL에서 본문을 읽는 중…" : "웹에서 자료를 찾는 중…"
         searchTask = Task {
@@ -250,6 +255,7 @@ final class AGXSession: ObservableObject {
                 let child = try Child("/usr/bin/python3", ["-u", script.path, prompt.isEmpty ? "이 페이지의 핵심 내용을 요약해 줘." : prompt, keywords.isEmpty ? prompt : keywords],
                                       environment: ["AGX_LLM_BASE_URL": baseURL.absoluteString,
                                                     "AGX_MAX_TOKENS": String(tokenLimit),
+                                                    "AGX_FOLLOW_LINKS": includeLinkedPages ? "1" : "0",
                                                     "AGX_SEARCH_OUTPUT": "jsonl", "PYTHONIOENCODING": "utf-8"])
                 search = child
                 var diagnostic = ""
@@ -264,6 +270,7 @@ final class AGXSession: ObservableObject {
                     if let text = event.answer {
                         answer = text
                         sources = event.sources ?? []
+                        coverage = event.coverage ?? ""
                     }
                 }
                 try Task.checkCancellation()

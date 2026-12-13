@@ -12,6 +12,7 @@ LLM = os.environ.get("AGX_LLM_BASE_URL", "http://127.0.0.1:8080").rstrip("/") + 
 MAX_PAGES = 3
 CHARS_PER_PAGE = 3000                       # 검색 결과 자료 하나에 넣는 길이
 TOTAL_CHARS = MAX_PAGES * CHARS_PER_PAGE    # URL을 직접 보낼 때 URL 수로 나눠 쓰는 전체 길이
+MAX_CHILDREN = 4
 
 
 def get(url, timeout=15):
@@ -101,7 +102,7 @@ class PageRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, http_url(newurl))
 
 
-def rendered_page(url):
+def renderer_result(url, *options):
     folder = Path(__file__).resolve().parent
     helper = folder.parent / "Helpers" / "AGXPageReader"
     if not helper.is_file():
@@ -109,7 +110,7 @@ def rendered_page(url):
     if not helper.is_file():
         raise ValueError("자바스크립트로 본문을 표시하는 페이지입니다. Mac 앱을 빌드한 뒤 다시 시도하세요.")
     try:
-        result = subprocess.run([str(helper), url], capture_output=True, timeout=24)
+        result = subprocess.run([str(helper), url, *options], capture_output=True, timeout=40 if "--visit" in options else 24)
     except subprocess.TimeoutExpired as error:
         raise ValueError("웹페이지 렌더링 시간이 초과되었습니다.") from error
     try:
@@ -118,10 +119,15 @@ def rendered_page(url):
         raise ValueError("Mac에서 웹페이지 렌더러를 실행하지 못했습니다.") from error
     if result.returncode or not page.get("text"):
         raise ValueError(page.get("error") or "렌더링한 웹페이지에서 본문을 찾지 못했습니다.")
+    return page
+
+
+def rendered_page(url):
+    page = renderer_result(url)
     return page["title"], page["url"], page["text"]
 
 
-def read_link(url, question, limit=CHARS_PER_PAGE):
+def read_document(url, discover=False):
     req = urllib.request.Request(http_url(url), headers={"User-Agent": UA, "Accept-Language": "ko,en;q=0.8"})
     try:
         with urllib.request.build_opener(PageRedirect).open(req, timeout=12) as response:
@@ -147,6 +153,7 @@ def read_link(url, question, limit=CHARS_PER_PAGE):
         if heading:
             title = page_text(heading[1])[:200] or title
         has_scripts = re.search(r"(?i)<script\b", body) is not None
+        has_anchors = re.search(r"(?i)<a\b[^>]*\bhref\s*=", body) is not None
         fragment = urllib.parse.urlsplit(final_url).fragment or urllib.parse.urlsplit(url).fragment
         if fragment:
             final_url = urllib.parse.urldefrag(final_url).url + "#" + urllib.parse.quote(fragment, safe="/?:@!$&'()*+,;=-._~%")
@@ -154,11 +161,24 @@ def read_link(url, question, limit=CHARS_PER_PAGE):
         article = re.search(r"(?is)<(article|main)\b[^>]*>(.*?)</\1\s*>", body)
         body = page_text(article[2] if article else body)
         placeholder = re.fullmatch(r"(?:loading|불러오는 중|로딩 중)[\s.…]*", body, re.I)
-        if has_scripts and (not body or placeholder or fragment.startswith(("/", "!"))):
+        dynamic = has_scripts and (not body or placeholder or fragment.startswith(("/", "!")))
+        if discover and (has_scripts or has_anchors):
+            try:
+                return renderer_result(final_url, "--links")
+            except ValueError:
+                if dynamic or not body:
+                    raise
+                # Keep a readable static article when link discovery fails.
+        elif dynamic:
             title, final_url, body = rendered_page(final_url)
     if not body.strip():
         raise ValueError("이 페이지에서 읽을 수 있는 본문을 찾지 못했습니다.")
-    return title, final_url, pick_passages(question, body.strip(), limit)
+    return {"title": title, "url": final_url, "text": body.strip(), "links": []}
+
+
+def read_link(url, question, limit=CHARS_PER_PAGE):
+    page = read_document(url)
+    return page["title"], page["url"], pick_passages(question, page["text"], limit)
 
 
 def direct_docs(links, question):
@@ -170,6 +190,55 @@ def direct_docs(links, question):
         except (ValueError, LookupError) as error:
             raise ValueError(f"{url}\n{error}") from error
     return docs
+
+
+def site_docs(links, question, report):
+    # Reserve a share for each explicitly supplied URL before following menu links.
+    roots = [read_document(url, discover=True) for url in links]
+    groups = [[page] for page in roots]
+    seen_urls = {page["url"] for page in roots}
+    seen_text = {" ".join(page["text"].split()) for page in roots}
+    terms = keys(question)
+    queues = [sorted(page["links"], key=lambda link: -sum(
+        term in link["title"].lower() for term in terms)) for page in roots]
+    children = 0
+    attempts = 0
+    while children < MAX_CHILDREN and attempts < MAX_CHILDREN * 2 and any(queues):
+        for root, group, queue in zip(roots, groups, queues):
+            if not queue or children >= MAX_CHILDREN or attempts >= MAX_CHILDREN * 2:
+                continue
+            link = queue.pop(0)
+            if link["url"] in seen_urls:
+                continue
+            seen_urls.add(link["url"])
+            attempts += 1
+            report(f"# 하위 문서: {link['url']}", f"하위 문서 읽는 중 · {link['title']}")
+            try:
+                page = renderer_result(root["url"], "--visit", link["url"])
+            except (OSError, ValueError) as error:
+                report(f"# 건너뜀: {error}")
+                continue
+            fingerprint = " ".join(page["text"].split())
+            if not fingerprint or fingerprint in seen_text or (page["url"] != link["url"] and page["url"] in seen_urls):
+                continue
+            seen_urls.add(page["url"])
+            seen_text.add(fingerprint)
+            if not page["title"] or page["title"] == root["title"]:
+                page["title"] = link["title"]
+            group.append(page)
+            children += 1
+
+    docs = []
+    for group in groups:
+        # Short menus use only their actual length; longer records share the rest.
+        remaining = TOTAL_CHARS // len(links)
+        excerpts = {}
+        for i, page in enumerate(sorted(group, key=lambda p: len(p["text"]))):
+            excerpt = pick_passages(question, page["text"], remaining // (len(group) - i))
+            excerpts[page["url"]] = excerpt
+            remaining -= len(excerpt)
+        docs.extend((p["title"], p["url"], excerpts[p["url"]]) for p in group)
+    return docs, children
 
 
 STOP = {"어떻게", "어떤", "무엇", "무엇인가", "하나", "있나", "이고", "주로", "어디에", "쓰이나", "동작하나", "제공하나"}
@@ -251,6 +320,7 @@ def ask_llm(question, docs, direct=False):
                 "요약을 요청하면 본문에 있는 주요 사실을 빠뜨리지 말고 자세히 정리한다. 필요하면 소제목과 목록으로 나눈다. "
                 "본문이 짧으면 있는 내용만 전한다. "
                 "구체적인 질문에는 해당 사실로 답한다. 이름과 숫자는 원문대로 쓴다. "
+                "문서가 여러 개면 각 문서에서 읽은 구체적인 사실을 중심으로 답하고 해당 출처 번호를 붙인다. "
                 "출처 번호는 본문 앞의 자료 번호([1], [2] …)만 쓰고, 문단이나 항목마다 새 번호를 매기지 않는다. "
                 "본문에 없는 내용은 일반 지식으로 채우지 않는다.")},
             {"role": "user", "content": f"웹페이지 본문:\n{ctx}\n\n요청: {question} /no_think"},
@@ -320,11 +390,16 @@ def main():
 
     report(f"# 질문: {question}\n# 검색어: {query}")
     links = links_in(question + "\n" + query)
+    coverage = ""
     if links:
         report("# 지정한 URL 읽기", "보낸 URL에서 본문을 읽는 중…")
         if question.strip() in links:
             question = "이 페이지의 핵심 내용을 한국어로 요약해 줘."
-        docs = direct_docs(links, question)
+        if os.environ.get("AGX_FOLLOW_LINKS") == "1":
+            docs, children = site_docs(links, question, report)
+            coverage = f"입력 문서 {len(links)}개 · 읽은 하위 문서 {children}개"
+        else:
+            docs = direct_docs(links, question)
     else:
         docs = collect_docs(question, query, report)
     if not docs:
@@ -342,7 +417,11 @@ def main():
         if not answer:
             emit(error="모델이 빈 요약을 반환했습니다.")
             return 1
-        emit(answer=answer, sources=[{"title": t, "url": u} for t, u, _ in docs])
+        sources = [{"title": title, "url": url} for title, url, _ in docs]
+        if coverage:
+            for source, doc in zip(sources, docs):
+                source["excerpt"] = doc[2]
+        emit(answer=answer, sources=sources, coverage=coverage)
         return
     print("\n## 요약\n" + answer)
     print("\n## 출처")

@@ -60,3 +60,35 @@ class URLReaderTests(unittest.TestCase):
                 reader.ask_llm("질문", [("자료", "https://example.org", "본문")])
                 request = send.call_args.args[0]
                 self.assertEqual(json.loads(request.data)["max_tokens"], expected)
+
+    def test_linked_summary_skips_failed_and_duplicate_articles(self):
+        root = "https://example.org/"
+        links = [{"url": root + name, "title": name} for name in ["copy", "missing", "chapter"]]
+        landing = {"url": root, "title": "목차", "text": "본문 목차", "links": links}
+        def visit(seed, flag, url):
+            self.assertEqual((seed, flag), (root, "--visit"))
+            if url.endswith("missing"):
+                raise ValueError("404")
+            text = landing["text"] if url.endswith("copy") else "가" * 12000
+            return {"url": url, "title": "목차", "text": text}
+        with patch.object(reader, "read_document", return_value=landing), patch.object(reader, "renderer_result", side_effect=visit):
+            docs, count = reader.site_docs([root], "요약", lambda *args: None)
+        self.assertEqual(count, 1)
+        self.assertEqual([doc[0] for doc in docs], ["목차", "chapter"])
+        self.assertEqual(sum(len(text) for _, _, text in docs), 9000)
+
+    def test_four_child_limit_is_shared_across_roots(self):
+        roots = ["https://example.org/", "https://example.net/"]
+        def discover(url, discover):
+            self.assertTrue(discover)
+            return {"url": url, "title": url, "text": url, "links": [
+                {"url": url + str(i), "title": str(i)} for i in range(6)]}
+        def visit(seed, flag, url):
+            return {"url": url, "title": url, "text": url * 800}
+        with patch.object(reader, "read_document", side_effect=discover), patch.object(reader, "renderer_result", side_effect=visit):
+            docs, count = reader.site_docs(roots, "요약", lambda *args: None)
+        self.assertEqual(count, 4)
+        for root in roots:
+            pages = [text for _, url, text in docs if url.startswith(root)]
+            self.assertEqual(len(pages), 3)
+            self.assertLessEqual(sum(map(len, pages)), 4500)
