@@ -94,6 +94,7 @@ final class AGXSession: ObservableObject {
 
     @Published var question = ""
     @Published var query = ""
+    @Published var maxAnswerTokens = ProcessInfo.processInfo.environment["AGX_MAX_TOKENS"] ?? "2000"
     @Published private(set) var searching = false
     @Published private(set) var searchProgress = ""
     @Published private(set) var searchError = ""
@@ -233,7 +234,7 @@ final class AGXSession: ObservableObject {
     func runSearch() {
         let prompt = question.trimmingCharacters(in: .whitespacesAndNewlines)
         let keywords = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard connection == .ready, let baseURL, !searching, canSummarize else { return }
+        guard connection == .ready, let baseURL, !searching, canSummarize, let tokenLimit else { return }
         searching = true
         answer = ""
         sources = []
@@ -248,6 +249,7 @@ final class AGXSession: ObservableObject {
                 try Task.checkCancellation()
                 let child = try Child("/usr/bin/python3", ["-u", script.path, prompt.isEmpty ? "이 페이지의 핵심 내용을 요약해 줘." : prompt, keywords.isEmpty ? prompt : keywords],
                                       environment: ["AGX_LLM_BASE_URL": baseURL.absoluteString,
+                                                    "AGX_MAX_TOKENS": String(tokenLimit),
                                                     "AGX_SEARCH_OUTPUT": "jsonl", "PYTHONIOENCODING": "utf-8"])
                 search = child
                 var diagnostic = ""
@@ -277,6 +279,12 @@ final class AGXSession: ObservableObject {
 
     var canSummarize: Bool {
         !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || hasPageURL
+    }
+
+    var tokenLimit: Int? {
+        let input = maxAnswerTokens.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let value = Int(input), value > 0 else { return nil }
+        return value
     }
 
     var hasPageURL: Bool {

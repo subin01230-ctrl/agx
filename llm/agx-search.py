@@ -12,7 +12,6 @@ LLM = os.environ.get("AGX_LLM_BASE_URL", "http://127.0.0.1:8080").rstrip("/") + 
 MAX_PAGES = 3
 CHARS_PER_PAGE = 3000                       # 검색 결과 자료 하나에 넣는 길이
 TOTAL_CHARS = MAX_PAGES * CHARS_PER_PAGE    # URL을 직접 보낼 때 URL 수로 나눠 쓰는 전체 길이
-MAX_TOKENS = int(os.environ.get("AGX_MAX_TOKENS", "2000"))  # 답의 최대 토큰 수
 
 
 def get(url, timeout=15):
@@ -159,7 +158,7 @@ def read_link(url, question, limit=CHARS_PER_PAGE):
             title, final_url, body = rendered_page(final_url)
     if not body.strip():
         raise ValueError("이 페이지에서 읽을 수 있는 본문을 찾지 못했습니다.")
-    return title, final_url, pick_passages(question, body.strip(), limit)[:limit]
+    return title, final_url, pick_passages(question, body.strip(), limit)
 
 
 def direct_docs(links, question):
@@ -193,6 +192,8 @@ def keys(question):
 def pick_passages(question, text, limit=CHARS_PER_PAGE, size=400):
     # 본문을 약 400자 조각으로 나누고, 첫 조각(정의 부분)은 항상 넣은 뒤
     # 질문 단서가 많이 든 조각을 골라 원래 순서대로 이어 붙인다.
+    if len(text) <= limit:
+        return text
     sents = re.split(r"(?<=[.다])\s+|\s(?===)", text)
     chunks, cur = [], ""
     for s in sents:
@@ -201,16 +202,20 @@ def pick_passages(question, text, limit=CHARS_PER_PAGE, size=400):
         cur += (" " if cur else "") + s
     if cur:
         chunks.append(cur)
-    if sum(map(len, chunks)) <= limit:
-        return text
+    if not chunks:
+        return ""
+    chunks[0] = chunks[0][:limit]
     ks = keys(question)
     score = lambda c: sum(c.lower().count(k) for k in ks) / (len(c) ** 0.5)
+    separator = " … "
     chosen, total = {0}, len(chunks[0])
     for i in sorted(range(1, len(chunks)), key=lambda i: -score(chunks[i])):
-        if total + len(chunks[i]) > limit:
+        cost = len(separator) + len(chunks[i])
+        if total + cost > limit:
             continue
-        chosen.add(i); total += len(chunks[i])
-    return " … ".join(chunks[i] for i in sorted(chosen))
+        chosen.add(i)
+        total += cost
+    return separator.join(chunks[i] for i in sorted(chosen))
 
 
 def clean(answer):
@@ -220,6 +225,10 @@ def clean(answer):
 
 
 def ask_llm(question, docs, direct=False):
+    try:
+        max_tokens = int(os.environ.get("AGX_MAX_TOKENS", "2000"))
+    except ValueError as error:
+        raise ValueError("AGX_MAX_TOKENS에는 정수를 입력하세요.") from error
     ctx = "\n\n".join(f"[{i+1}] {t}\nURL: {u}\n{txt}" for i, (t, u, txt) in enumerate(docs))
     msgs = [
         {"role": "system", "content": (
@@ -246,7 +255,7 @@ def ask_llm(question, docs, direct=False):
                 "본문에 없는 내용은 일반 지식으로 채우지 않는다.")},
             {"role": "user", "content": f"웹페이지 본문:\n{ctx}\n\n요청: {question} /no_think"},
         ]
-    req = urllib.request.Request(LLM, data=json.dumps({"messages": msgs, "temperature": 0.3, "max_tokens": MAX_TOKENS, "cache_prompt": False}).encode(),
+    req = urllib.request.Request(LLM, data=json.dumps({"messages": msgs, "temperature": 0.3, "max_tokens": max_tokens, "cache_prompt": False}).encode(),
                                  headers={"Content-Type": "application/json"})
     t0 = time.time()
     with urllib.request.urlopen(req, timeout=1800) as r:

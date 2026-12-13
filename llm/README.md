@@ -4,7 +4,7 @@ agx에서 돌아가는 llama.cpp 서버(Qwen3-14B)를 맥북에서 SSH 터널로
 
 ## Mac 앱으로 쓰기
 
-[Apple Silicon용 앱 ZIP 다운로드](https://github.com/subin01230-ctrl/agx/releases/download/agx-llm-v1.0.0/AGX-LLM-macOS-arm64.zip)
+[Apple Silicon용 앱 ZIP 다운로드 (1.0.1)](https://github.com/subin01230-ctrl/agx/releases/download/agx-llm-v1.0.1/AGX-LLM-macOS-arm64.zip)
 
 ZIP을 풀어 Finder에서 **AGX LLM.app**을 열고 **Tailscale → AGX 연결**을 누른다. USB 케이블로 연결했다면 **USB**를 고른다. Tailscale 연결은 기기 이름 `agx`를 사용한다. 이름이 다른 경우 맥의 `~/.ssh/config`에서 `Host agx`의 `HostName`을 해당 기기의 주소로 지정한다. 앱은 이 맥의 SSH 키와 `agx.local`로 등록된 호스트 키를 사용한다. SSH가 연결되고 서버가 꺼져 있으면 **서버 시작** 버튼이 나타난다.
 
@@ -77,7 +77,7 @@ python3 agx-search.py "도메인 네임 시스템은 어떻게 동작하나?" "�
 | 답의 최대 길이 | 2,000토큰 |
 | 서버 문맥 | 16,384토큰 (서버 실행 옵션 `-c 16384`) |
 
-답의 최대 길이는 환경 변수 `AGX_MAX_TOKENS`로 바꾼다. MAXN에서 생성 속도가 초당 약 7토큰이므로 2,000토큰을 다 쓰면 4분 반쯤 걸린다.
+Mac 앱 1.0.1에서는 **검색·요약 → 최대 답변 길이**에 원하는 토큰 수를 입력한다. 기본값은 2,000이며, 앱을 시작할 때 환경 변수 `AGX_MAX_TOKENS`가 설정되어 있으면 그 값이 표시된다. 명령줄에서는 같은 환경 변수로 답의 최대 길이를 바꾼다. MAXN에서 생성 속도가 초당 약 7토큰이므로 2,000토큰을 다 쓰면 4분 반쯤 걸린다.
 
 ```bash
 AGX_MAX_TOKENS=1000 python3 agx-search.py "도메인 네임 시스템은 어떻게 동작하나?" "도메인 네임 시스템"

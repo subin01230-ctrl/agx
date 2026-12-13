@@ -209,6 +209,20 @@ private struct SearchView: View {
                     Text("검색어 또는 URL").font(.headline)
                     TextField("URL을 넣으면 해당 페이지를 읽습니다", text: $session.query)
                         .textFieldStyle(.roundedBorder).disabled(session.searching)
+                    Text(session.hasPageURL
+                         ? "URL은 최대 3개까지, 본문은 총 9,000자를 URL 수로 나눠 읽습니다."
+                         : "검색 자료는 최대 3개까지, 자료마다 최대 3,000자를 읽습니다.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                HStack(spacing: 8) {
+                    Text("최대 답변 길이").font(.headline)
+                    TextField("2000", text: $session.maxAnswerTokens)
+                        .accessibilityLabel("최대 답변 길이(토큰)")
+                        .textFieldStyle(.roundedBorder).frame(width: 76).disabled(session.searching)
+                    Text("토큰").foregroundStyle(.secondary)
+                    if session.tokenLimit == nil {
+                        Text("1 이상의 정수를 입력하세요.").font(.caption).foregroundStyle(.red)
+                    }
                 }
                 HStack {
                     if session.searching {
@@ -224,7 +238,7 @@ private struct SearchView: View {
                         Button(session.hasPageURL ? "URL 요약하기" : "검색하고 요약하기") { session.runSearch() }
                             .keyboardShortcut(.return, modifiers: .command)
                             .buttonStyle(.borderedProminent)
-                            .disabled(session.connection != .ready || !session.canSummarize)
+                            .disabled(session.connection != .ready || !session.canSummarize || session.tokenLimit == nil)
                     }
                 }
                 if !session.searchError.isEmpty {
