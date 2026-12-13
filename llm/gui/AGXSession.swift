@@ -88,6 +88,16 @@ final class Child {
 
 @MainActor
 final class AGXSession: ObservableObject {
+    let usage: UsageHistory
+    private var searchUsageID: UUID?
+
+    init(usage: UsageHistory? = nil) {
+        self.usage = usage ?? UsageHistory()
+    }
+
+    func beginUsage(_ kind: UsageKind) -> UUID {
+        usage.begin(kind, route: route, sshOptions: sshOptions)
+    }
     @Published var route: Route = .tailscale
     @Published private(set) var connection: Connection = .offline
     @Published private(set) var detail = ""
@@ -233,6 +243,7 @@ final class AGXSession: ObservableObject {
         connection = .offline
         detail = ""
         if searching { cancelSearch(message: "연결이 끊겨 검색을 중단했습니다.") }
+        usage.finishAll(.cancelled)
     }
 
     func runSearch() {
@@ -245,8 +256,17 @@ final class AGXSession: ObservableObject {
         coverage = ""
         searchError = ""
         searchProgress = hasPageURL ? "보낸 URL에서 본문을 읽는 중…" : "웹에서 자료를 찾는 중…"
+        let run = beginUsage(hasPageURL ? .url : .search)
+        searchUsageID = run
         searchTask = Task {
-            defer { if !Task.isCancelled { searching = false; search = nil } }
+            defer {
+                if !Task.isCancelled {
+                    usage.finish(run, searchError.isEmpty ? .completed : .failed)
+                    searchUsageID = nil
+                    searching = false
+                    search = nil
+                }
+            }
             do {
                 guard let script = Bundle.main.url(forResource: "agx-search", withExtension: "py") else {
                     throw JobError(message: "검색 스크립트를 찾을 수 없습니다.")
@@ -301,6 +321,8 @@ final class AGXSession: ObservableObject {
     func cancelSearch(message: String = "검색을 중단했습니다.") {
         searchTask?.cancel()
         search?.stop()
+        if let id = searchUsageID { usage.finish(id, .cancelled) }
+        searchUsageID = nil
         search = nil
         searching = false
         searchError = message

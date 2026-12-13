@@ -4,7 +4,7 @@ agx에서 돌아가는 llama.cpp 서버(Qwen3-14B)를 맥북에서 SSH 터널로
 
 ## Mac 앱으로 쓰기
 
-[Apple Silicon용 앱 ZIP 다운로드 (1.1.0)](https://github.com/subin01230-ctrl/agx/releases/download/agx-llm-v1.1.0/AGX-LLM-macOS-arm64.zip)
+[Apple Silicon용 앱 ZIP 다운로드 (1.2.0)](https://github.com/subin01230-ctrl/agx/releases/download/agx-llm-v1.2.0/AGX-LLM-macOS-arm64.zip)
 
 ZIP을 풀어 Finder에서 **AGX LLM.app**을 열고 **Tailscale → AGX 연결**을 누른다. USB 케이블로 연결했다면 **USB**를 고른다. Tailscale 연결은 기기 이름 `agx`를 사용한다. 이름이 다른 경우 맥의 `~/.ssh/config`에서 `Host agx`의 `HostName`을 해당 기기의 주소로 지정한다. 앱은 이 맥의 SSH 키와 `agx.local`로 등록된 호스트 키를 사용한다. SSH가 연결되고 서버가 꺼져 있으면 **서버 시작** 버튼이 나타난다.
 
@@ -17,6 +17,16 @@ ZIP을 풀어 Finder에서 **AGX LLM.app**을 열고 **Tailscale → AGX 연결*
 앱을 다시 빌드하려면 이 폴더의 [build-gui.command](build-gui.command)를 더블클릭한다. macOS 14 이상과 Xcode Command Line Tools가 필요하다. 검색·요약은 맥의 `/usr/bin/python3`을 사용한다.
 
 URL은 `https://` 또는 `http://`를 포함해 한 번에 3개까지 보낼 수 있다. 맥에서 로그인 없이 열리는 HTML·텍스트 페이지를 지원한다. HTML의 본문이 비어 있고 자바스크립트가 있는 페이지는 맥의 WebKit으로 열어 본문이 나타날 때까지 기다린다. 긴 페이지에서는 질문에 맞는 부분을 발췌한다. PDF나 접속 확인이 필요한 페이지를 보내면 읽을 수 없는 이유가 표시된다.
+
+### 사용 기록 (Mac 앱 1.2.0)
+
+사이드바의 **사용 기록**에서 내장 채팅 요청, 검색·요약, URL 요약의 시작 시각과 소요 시간, 완료·중단·실패 상태를 확인할 수 있다. 채팅은 요청 시작부터 답변 스트림 종료까지, 검색·요약은 웹 자료 수집부터 모델 답변 수신까지 잰다.
+
+작업 중에는 SSH로 AGX의 센서를 약 1초마다 읽는다. CPU·GPU 온도는 각각 최고값을 표시한다. 최대 RAM은 리눅스의 `MemTotal − MemAvailable` 기준으로 AGX 전체에서 사용한 양이다. 전력은 Xavier의 GPU·CPU·SOC·CV·VDDRQ·SYS5V 여섯 레일에서 읽은 전압과 전류를 곱해 합산한다. 함께 실행 중인 다른 작업의 사용량도 포함된다. [NVIDIA의 AGX Xavier 전력 레일 설명](https://docs.nvidia.com/jetson/archives/r35.6.0/DeveloperGuide/SD/PlatformPowerAndPerformance/JetsonXavierNxSeriesAndJetsonAgxXavierSeries.html)
+
+평균 전력(W)과 전력량(Wh)은 연속된 전력 표본 사이의 시간을 사용해 계산한다. 화면에는 실제로 전력을 관측한 시간도 표시한다. 너무 짧은 작업이나 전력 센서 읽기 권한이 없는 환경에서는 일부 값이 `—`로 표시된다. 센서 파일이 관리자 전용이면 비대화식 `sudo -n /bin/cat`으로 해당 파일만 읽는다.
+
+**기록 파일 보기**를 누르면 맥의 `~/Library/Application Support/AGX LLM/Usage/`에서 해당 작업의 JSON 요약과 CSV 시계열을 찾을 수 있다. 파일에는 작업 종류·연결 방식·시각·측정값을 저장한다. 앱이 예기치 않게 종료되면 마지막으로 저장한 표본까지 남으며, 다음 실행에서 해당 작업은 ‘종료 미확인’으로 표시된다.
 
 ## agx 쪽 구성
 

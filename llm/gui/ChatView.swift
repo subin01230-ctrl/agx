@@ -5,6 +5,7 @@ struct ChatView: NSViewRepresentable {
     let url: URL
     let reloadID: Int
     @Binding var error: String?
+    let session: AGXSession
 
     @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandlerWithReply, WKScriptMessageHandler {
@@ -13,6 +14,7 @@ struct ChatView: NSViewRepresentable {
         var draft = ""
         var armedAt = Date.distantPast
         var reads: [String: Task<Void, Never>] = [:]
+        var chatRuns: [UUID: UUID] = [:]
 
         init(_ owner: ChatView) { self.owner = owner }
 
@@ -24,7 +26,18 @@ struct ChatView: NSViewRepresentable {
 
         // The isolated script records only the text present in the user's composer.
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard isChat(message), let text = message.body as? String else { return }
+            guard isChat(message) else { return }
+            if message.name == "agxUsage", let event = message.body as? [String: String],
+               let key = event["id"].flatMap(UUID.init(uuidString:)), let state = event["state"] {
+                if state == "start", chatRuns[key] == nil, owner.session.connection == .ready {
+                    chatRuns[key] = owner.session.beginUsage(.chat)
+                } else if let id = chatRuns[key], let status = ["done": UsageStatus.completed, "failed": .failed, "cancelled": .cancelled][state] {
+                    chatRuns[key] = nil
+                    owner.session.usage.finish(id, status)
+                }
+                return
+            }
+            guard message.name == "agxDraft", let text = message.body as? String else { return }
             draft = text.trimmingCharacters(in: .whitespacesAndNewlines)
             armedAt = Date()
         }
@@ -72,7 +85,11 @@ struct ChatView: NSViewRepresentable {
         func reset() {
             draft = ""
             for task in reads.values { task.cancel() }
+            for id in chatRuns.values { owner.session.usage.finish(id, .cancelled) }
+            chatRuns.removeAll()
         }
+
+        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { reset() }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -104,6 +121,7 @@ struct ChatView: NSViewRepresentable {
         }
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            reset()
             owner.error = "채팅 화면이 종료되었습니다."
         }
     }
@@ -128,6 +146,7 @@ struct ChatView: NSViewRepresentable {
         })()
         """#
         controller.add(context.coordinator, contentWorld: .defaultClient, name: "agxDraft")
+        controller.add(context.coordinator, contentWorld: .page, name: "agxUsage")
         controller.addScriptMessageHandler(context.coordinator, contentWorld: .page, name: "agxChatLinks")
         controller.addUserScript(WKUserScript(source: capture, injectionTime: .atDocumentStart,
                                               forMainFrameOnly: true, in: .defaultClient))

@@ -30,8 +30,14 @@ private extension Color {
 }
 
 private enum Tab: String, CaseIterable {
-    case chat = "채팅", search = "검색·요약"
-    var icon: String { self == .chat ? "bubble.left.and.bubble.right" : "doc.text.magnifyingglass" }
+    case chat = "채팅", search = "검색·요약", usage = "사용 기록"
+    var icon: String {
+        switch self {
+        case .chat: return "bubble.left.and.bubble.right"
+        case .search: return "doc.text.magnifyingglass"
+        case .usage: return "chart.xyaxis.line"
+        }
+    }
 }
 
 private struct Workspace: View {
@@ -75,7 +81,7 @@ private struct Workspace: View {
                 Divider()
                 ZStack {
                     if session.connection == .ready, let url = session.baseURL {
-                        ChatView(url: url, reloadID: reloadID, error: $webError)
+                        ChatView(url: url, reloadID: reloadID, error: $webError, session: session)
                             .id(url)
                             .opacity(tab == .chat ? 1 : 0)
                             .allowsHitTesting(tab == .chat)
@@ -92,6 +98,7 @@ private struct Workspace: View {
                         connectionView
                     }
                     if tab == .search { SearchView(session: session) }
+                    if tab == .usage { UsageHistoryView(history: session.usage) }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }

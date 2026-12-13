@@ -23,6 +23,67 @@
         if (url.origin !== location.origin || method.toUpperCase() !== "POST" ||
             !/\/(?:v1\/)?chat\/completions\/?$/.test(url.pathname)) return originalFetch(input, init);
 
+        const signal = init?.signal ?? request?.signal;
+        return trackUsage(signal, () => sendWithSources(input, init, request));
+    };
+
+    async function trackUsage(signal, send) {
+        const bridge = window.webkit?.messageHandlers?.agxUsage;
+        if (!bridge) return send();
+        const id = crypto.randomUUID();
+        let ended = false;
+        function notify(state) {
+            try { bridge.postMessage({id, state}); } catch { /* Web view may be closing. */ }
+        }
+        function finish(state) {
+            if (ended) return;
+            ended = true;
+            signal?.removeEventListener("abort", onAbort);
+            notify(state);
+        }
+        function onAbort() {
+            finish("cancelled");
+        }
+        notify("start");
+        signal?.addEventListener("abort", onAbort, { once: true });
+        if (signal?.aborted) onAbort();
+        try {
+            const reply = await send();
+            if (!reply.ok || !reply.body || ended) {
+                finish(reply.ok ? "done" : "failed");
+                return reply;
+            }
+            // Forward the original stream and its cancellation. Headers can arrive
+            // several minutes before the last token.
+            const reader = reply.body.getReader();
+            const body = new ReadableStream({
+                async pull(controller) {
+                    try {
+                        const {done, value} = await reader.read();
+                        if (done) { finish("done"); controller.close(); }
+                        else controller.enqueue(value);
+                    } catch (error) {
+                        finish(signal?.aborted ? "cancelled" : "failed");
+                        controller.error(error);
+                    }
+                },
+                cancel(reason) {
+                    onAbort();
+                    return reader.cancel(reason);
+                }
+            });
+            const tracked = new Response(body, {status: reply.status, statusText: reply.statusText, headers: reply.headers});
+            Object.defineProperties(tracked, {
+                url: {value: reply.url}, redirected: {value: reply.redirected}, type: {value: reply.type}
+            });
+            return tracked;
+        } catch (error) {
+            finish(signal?.aborted ? "cancelled" : "failed");
+            throw error;
+        }
+    }
+
+    async function sendWithSources(input, init, request) {
         let payload;
         try {
             const body = init?.body ?? (request && await request.clone().text());
@@ -64,5 +125,5 @@
             return originalFetch(input, { ...init, body: JSON.stringify(payload) });
         }
         return originalFetch(input, init);
-    };
+    }
 })();
