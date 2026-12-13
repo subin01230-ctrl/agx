@@ -1,6 +1,9 @@
 (() => {
     const originalFetch = window.fetch.bind(window);
-    const excerpts = new Map();
+    const excerptKey = "agx.chat.excerpts.v1";
+    let excerpts;
+    try { excerpts = new Map(JSON.parse(localStorage.getItem(excerptKey) || "[]")); }
+    catch { excerpts = new Map(); }
     const hasLink = /https?:\/\//i;
 
     function messageText(message) {
@@ -113,6 +116,7 @@
             if (context) {
                 excerpts.set(key, context);
                 if (excerpts.size > 20) excerpts.delete(excerpts.keys().next().value);
+                try { localStorage.setItem(excerptKey, JSON.stringify([...excerpts])); } catch {}
             }
         }
         // Reuse the most recent page for follow-up questions in the same conversation.

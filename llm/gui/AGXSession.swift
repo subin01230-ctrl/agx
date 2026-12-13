@@ -18,14 +18,14 @@ enum Connection: Equatable {
         case .connecting: return "SSH 연결 중"
         case .checking: return "서버 확인 중"
         case .loading: return "모델 준비 중"
-        case .needsServer: return "서버 응답 없음"
+        case .needsServer: return "서버 시작 필요"
         case .ready: return "연결됨"
         case .failed: return "연결 실패"
         }
     }
 }
 
-struct Source: Decodable {
+struct Source: Codable {
     let title: String
     let url: String
     let excerpt: String?
@@ -89,25 +89,38 @@ final class Child {
 @MainActor
 final class AGXSession: ObservableObject {
     let usage: UsageHistory
+    let sessions: SavedSessions
+    private var restoringDraft = false
+    @Published private(set) var summaryID: UUID?
     private var searchUsageID: UUID?
 
-    init(usage: UsageHistory? = nil) {
+    init(usage: UsageHistory? = nil, sessions: SavedSessions? = nil) {
         self.usage = usage ?? UsageHistory()
+        self.sessions = sessions ?? SavedSessions()
+        route = self.sessions.defaults.string(forKey: "session.route").flatMap(Route.init(rawValue:)) ?? .tailscale
+        if let draft = self.sessions.draft {
+            if let id = draft.resultID { openSummary(id) }
+            restoreFields(draft)
+            if let override = ProcessInfo.processInfo.environment["AGX_MAX_TOKENS"] { maxAnswerTokens = override }
+            saveDraft()
+        }
     }
 
     func beginUsage(_ kind: UsageKind) -> UUID {
         usage.begin(kind, route: route, sshOptions: sshOptions)
     }
-    @Published var route: Route = .tailscale
+    @Published var route: Route = .tailscale {
+        didSet { sessions.defaults.set(route.rawValue, forKey: "session.route") }
+    }
     @Published private(set) var connection: Connection = .offline
     @Published private(set) var detail = ""
     @Published private(set) var baseURL: URL?
     @Published private(set) var starting = false
 
-    @Published var question = ""
-    @Published var query = ""
-    @Published var includeLinkedPages = true
-    @Published var maxAnswerTokens = ProcessInfo.processInfo.environment["AGX_MAX_TOKENS"] ?? "2000"
+    @Published var question = "" { didSet { saveDraft() } }
+    @Published var query = "" { didSet { saveDraft() } }
+    @Published var includeLinkedPages = true { didSet { saveDraft() } }
+    @Published var maxAnswerTokens = ProcessInfo.processInfo.environment["AGX_MAX_TOKENS"] ?? "2000" { didSet { saveDraft() } }
     @Published private(set) var searching = false
     @Published private(set) var searchProgress = ""
     @Published private(set) var searchError = ""
@@ -138,7 +151,8 @@ final class AGXSession: ObservableObject {
         connectionTask = Task {
             do {
                 // ExitOnForwardFailure prevents us from using another app's listener.
-                for port in [8080, 18080, 18081, 18082] {
+                let preferred = sessions.chatPort ?? 8080
+                for port in [preferred] + SavedSessions.ports.filter({ $0 != preferred }) {
                     try Task.checkCancellation()
                     let forward = "127.0.0.1:\(port):127.0.0.1:8080"
                     let child = try Child("/usr/bin/ssh", sshOptions + [
@@ -217,7 +231,11 @@ final class AGXSession: ObservableObject {
                 let child = try Child("/usr/bin/ssh", sshOptions + [host, command])
                 launcher = child
                 var log = ""
-                for await line in child.lines { log = String((log + "\n" + line).suffix(1600)) }
+                for await line in child.lines {
+                    if Task.isCancelled { return }
+                    if line == "AGX에서 5분 유휴 종료 기능을 준비하는 중…" { detail = line }
+                    log = String((log + "\n" + line).suffix(1600))
+                }
                 try Task.checkCancellation()
                 if child.process.terminationStatus != 0 {
                     throw JobError(message: log.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -246,11 +264,57 @@ final class AGXSession: ObservableObject {
         usage.finishAll(.cancelled)
     }
 
+    private var currentDraft: SearchDraft {
+        SearchDraft(question: question, query: query, includeLinkedPages: includeLinkedPages,
+                    maxAnswerTokens: maxAnswerTokens, resultID: summaryID)
+    }
+
+    private func saveDraft() {
+        if !restoringDraft { sessions.draft = currentDraft }
+    }
+
+    private func restoreFields(_ draft: SearchDraft) {
+        restoringDraft = true
+        question = draft.question
+        query = draft.query
+        includeLinkedPages = draft.includeLinkedPages
+        maxAnswerTokens = draft.maxAnswerTokens
+        restoringDraft = false
+    }
+
+    func openSummary(_ id: UUID) {
+        guard !searching else { return }
+        do {
+            let result = try sessions.read(id)
+            restoreFields(result.draft)
+            summaryID = id
+            answer = result.answer
+            sources = result.sources
+            coverage = result.coverage
+            searchError = ""
+            saveDraft()
+        } catch { sessions.issue = "요약을 열지 못했습니다. " + error.localizedDescription }
+    }
+
+    func newSummary() {
+        guard !searching else { return }
+        summaryID = nil
+        restoreFields(SearchDraft(includeLinkedPages: includeLinkedPages, maxAnswerTokens: maxAnswerTokens))
+        answer = ""
+        sources = []
+        coverage = ""
+        searchError = ""
+        saveDraft()
+    }
+
     func runSearch() {
         let prompt = question.trimmingCharacters(in: .whitespacesAndNewlines)
         let keywords = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard connection == .ready, let baseURL, !searching, canSummarize, let tokenLimit else { return }
         searching = true
+        summaryID = nil
+        saveDraft()
+        let submitted = currentDraft
         answer = ""
         sources = []
         coverage = ""
@@ -297,6 +361,12 @@ final class AGXSession: ObservableObject {
                 if child.process.terminationStatus != 0 || answer.isEmpty {
                     throw JobError(message: diagnostic.isEmpty ? "검색 결과를 받지 못했습니다." : diagnostic)
                 }
+                let result = SavedSummary(id: UUID(), date: Date(), draft: submitted, answer: answer, sources: sources, coverage: coverage)
+                do {
+                    try sessions.save(result)
+                    summaryID = result.id
+                    saveDraft()
+                } catch { sessions.issue = "요약을 저장하지 못했습니다. " + error.localizedDescription }
             } catch {
                 guard !Task.isCancelled else { return }
                 searchError = error.localizedDescription

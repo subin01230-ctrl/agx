@@ -11,12 +11,25 @@ struct ChatView: NSViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandlerWithReply, WKScriptMessageHandler {
         var owner: ChatView
         var loadedID: Int?
+        var preparation: Task<Void, Never>?
+        var urlObservation: NSKeyValueObservation?
         var draft = ""
         var armedAt = Date.distantPast
         var reads: [String: Task<Void, Never>] = [:]
         var chatRuns: [UUID: UUID] = [:]
 
         init(_ owner: ChatView) { self.owner = owner }
+
+        func rememberLocation(_ web: WKWebView) {
+            guard let location = web.url, location.scheme == owner.url.scheme, location.host == owner.url.host,
+                  location.port == owner.url.port, owner.session.sessions.chatPort == location.port else { return }
+            let fragment = (location.fragment ?? "").components(separatedBy: "?")[0]
+            if fragment.isEmpty || fragment == "/" {
+                owner.session.sessions.chatPath = "/"
+            } else if fragment.range(of: #"^/chat/[A-Za-z0-9_-]+$"#, options: .regularExpression) != nil {
+                owner.session.sessions.chatPath = fragment
+            }
+        }
 
         func isChat(_ message: WKScriptMessage) -> Bool {
             let origin = message.frameInfo.securityOrigin
@@ -130,6 +143,7 @@ struct ChatView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
+        config.websiteDataStore = .default()
         let controller = config.userContentController
         let capture = #"""
         (() => {
@@ -150,16 +164,32 @@ struct ChatView: NSViewRepresentable {
         controller.addScriptMessageHandler(context.coordinator, contentWorld: .page, name: "agxChatLinks")
         controller.addUserScript(WKUserScript(source: capture, injectionTime: .atDocumentStart,
                                               forMainFrameOnly: true, in: .defaultClient))
+        if let file = Bundle.main.url(forResource: "chat-drafts", withExtension: "js"),
+           let script = try? String(contentsOf: file, encoding: .utf8) {
+            controller.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentEnd,
+                                                  forMainFrameOnly: true, in: .page))
+        }
         if let scriptURL = Bundle.main.url(forResource: "chat-links", withExtension: "js"),
            let script = try? String(contentsOf: scriptURL, encoding: .utf8) {
             controller.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
+        let coordinator = context.coordinator
+        coordinator.urlObservation = web.observe(\.url, options: [.new]) { [weak coordinator, weak web] _, _ in
+            Task { @MainActor in
+                guard let coordinator, coordinator.urlObservation != nil, let web else { return }
+                coordinator.rememberLocation(web)
+            }
+        }
         return web
     }
 
     static func dismantleNSView(_ web: WKWebView, coordinator: Coordinator) {
+        coordinator.preparation?.cancel()
+        coordinator.urlObservation?.invalidate()
+        coordinator.urlObservation = nil
+        coordinator.rememberLocation(web)
         coordinator.reset()
         web.configuration.userContentController.removeAllScriptMessageHandlers()
     }
@@ -169,9 +199,21 @@ struct ChatView: NSViewRepresentable {
         guard context.coordinator.loadedID != reloadID else { return }
         context.coordinator.reset()
         context.coordinator.loadedID = reloadID
-        var request = URLRequest(url: url)
-        request.setValue("text/html", forHTTPHeaderField: "Accept")
-        request.setValue("gzip", forHTTPHeaderField: "Accept-Encoding")
-        web.load(request)
+        context.coordinator.preparation?.cancel()
+        context.coordinator.preparation = Task { @MainActor in
+            do {
+                guard let port = url.port else { throw URLError(.badURL) }
+                try await ChatStorage.prepare(port: port, sessions: session.sessions, store: web.configuration.websiteDataStore)
+                try Task.checkCancellation()
+                var destination = URLComponents(url: url, resolvingAgainstBaseURL: false)!
+                destination.fragment = session.sessions.chatPath
+                var request = URLRequest(url: destination.url!)
+                request.setValue("text/html", forHTTPHeaderField: "Accept")
+                request.setValue("gzip", forHTTPHeaderField: "Accept-Encoding")
+                web.load(request)
+            } catch {
+                if !Task.isCancelled { self.error = "대화 복원 실패 · " + error.localizedDescription }
+            }
+        }
     }
 }

@@ -16,7 +16,8 @@ xcrun swiftc -parse-as-library -swift-version 5 -O \
     -target "$(uname -m)-apple-macos14.0" gui/page-reader/PageReader.swift -o "$bundle/Contents/Helpers/AGXPageReader"
 codesign --force --sign - "$bundle/Contents/Helpers/AGXPageReader"
 cp gui/Info.plist "$bundle/Contents/"
-cp agx-search.py gui/chat-links.js gui/start-server.sh gui/sample-usage.py gui/AppIcon.icns "$bundle/Contents/Resources/"
+cp agx-search.py gui/chat-links.js gui/chat-storage.js gui/chat-drafts.js gui/sample-usage.py gui/AppIcon.icns "$bundle/Contents/Resources/"
+cat idle-exit.sh gui/start-server.sh > "$bundle/Contents/Resources/start-server.sh"
 codesign --force --sign - "$bundle"
 codesign --verify --strict "$bundle"
 if [ -e "$app" ]; then mv "$app" "$stage/previous.app"; fi

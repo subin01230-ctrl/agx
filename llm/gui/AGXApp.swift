@@ -42,7 +42,7 @@ private enum Tab: String, CaseIterable {
 
 private struct Workspace: View {
     @ObservedObject var session: AGXSession
-    @ViewState private var tab = Tab.chat
+    @AppStorage("session.lastTab") private var tab = Tab.chat
     @ViewState private var reloadID = 0
     @ViewState private var webError: String?
     @ViewState private var copied = false
@@ -97,7 +97,7 @@ private struct Workspace: View {
                     } else if tab == .chat {
                         connectionView
                     }
-                    if tab == .search { SearchView(session: session) }
+                    if tab == .search { SearchView(session: session, archive: session.sessions) }
                     if tab == .usage { UsageHistoryView(history: session.usage) }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -187,7 +187,7 @@ private struct Workspace: View {
         case .connecting: return "\(session.route.rawValue)로 AGX에 SSH 터널을 여는 중입니다."
         case .checking: return "AGX의 llama.cpp 서버 상태를 확인하고 있습니다."
         case .loading: return "모델이 준비되면 채팅 화면이 열립니다."
-        case .needsServer: return "SSH 터널이 열려 있습니다. 사이드바의 ‘서버 시작’으로 Qwen3를 실행하세요."
+        case .needsServer: return "‘서버 시작’을 누르면 Qwen3를 실행합니다. 마지막 모델 요청이 끝나고 5분이 지나면 자동 종료됩니다."
         case .failed: return "AGX 전원과 네트워크, 맥의 SSH 키 설정을 확인한 뒤 다시 연결하세요."
         case .ready: return ""
         }
@@ -203,11 +203,34 @@ private func copyText(_ value: String) {
 
 private struct SearchView: View {
     @ObservedObject var session: AGXSession
+    @ObservedObject var archive: SavedSessions
     @ViewState private var expandedSource: String?
+    @ViewState private var confirmDelete = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
+                HStack {
+                    Menu {
+                        ForEach(archive.summaries) { entry in
+                            Button {
+                                session.openSummary(entry.id)
+                                expandedSource = nil
+                            } label: {
+                                let title = entry.title.replacingOccurrences(of: "\n", with: " ").prefix(54)
+                                Text("\(entry.date.formatted(date: .abbreviated, time: .shortened)) · \(title)")
+                            }
+                        }
+                    } label: {
+                        Label("저장된 요약 (\(archive.summaries.count))", systemImage: "clock.arrow.circlepath")
+                    }.fixedSize().disabled(archive.summaries.isEmpty)
+                    Button("새 요약") { session.newSummary(); expandedSource = nil }
+                    Spacer()
+                    if session.summaryID != nil { Button("현재 요약 삭제…") { confirmDelete = true } }
+                }.disabled(session.searching)
+                if !archive.issue.isEmpty {
+                    Text(archive.issue).foregroundStyle(.secondary).textSelection(.enabled)
+                }
                 VStack(alignment: .leading, spacing: 8) {
                     Text("질문").font(.headline)
                     TextField("질문이나 웹페이지 URL을 입력하세요", text: $session.question, axis: .vertical)
@@ -296,5 +319,12 @@ private struct SearchView: View {
              .frame(maxWidth: .infinity)
         }.background(Color(nsColor: .windowBackgroundColor))
          .onChange(of: session.searching) { _, searching in if searching { expandedSource = nil } }
+         .confirmationDialog("저장된 요약을 삭제할까요?", isPresented: $confirmDelete) {
+             Button("삭제", role: .destructive) {
+                 guard let id = session.summaryID else { return }
+                 do { try archive.remove(id); session.newSummary() }
+                 catch { archive.issue = "요약을 삭제하지 못했습니다. " + error.localizedDescription }
+             }
+         }
     }
 }
